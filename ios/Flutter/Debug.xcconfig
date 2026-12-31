@@ -1,0 +1,5 @@
+#include "Generated.xcconfig"
+// IOS_MAP_KEY comes from here. Info.plist hands it to Google Maps.
+#include? "../../environments/dev/.env.dev"
+// GOOGLE_RETURN_LINK comes from here. tool/google_setup.dart writes it.
+#include? "Google.xcconfig"
