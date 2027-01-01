@@ -18,4 +18,8 @@ class MockFarmsRepository implements FarmsRepository {
     final int i = all.indexWhere((Farm f) => f.id == farm.id);
     return i < 0 ? (all..add(farm)) : (all..[i] = farm);
   });
+
+  @override
+  Future<void> remove(String id) async =>
+      _store.update((List<Farm> all) => all..removeWhere((Farm f) => f.id == id));
 }

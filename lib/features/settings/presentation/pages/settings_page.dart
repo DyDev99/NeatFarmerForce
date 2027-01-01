@@ -4,6 +4,7 @@ import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/features/settings/domain/app_settings.dart';
 import 'package:nff_farmer_app/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:nff_farmer_app/features/settings/presentation/setting_words.dart';
+import 'package:nff_farmer_app/features/sync/presentation/widgets/sync_settings.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -62,9 +63,14 @@ class SettingsPage extends StatelessWidget {
         SettingRow(
           icon: AppIcons.cloudSave,
           title: context.tr('Send photos'),
-          value: context.tr('Only on Wi-Fi'),
+          value: context.tr(settings.photosOnWifiOnly ? 'Only on Wi-Fi' : 'Always'),
+          onTap: () => context.read<SettingsCubit>().update(
+            settings.copyWith(photosOnWifiOnly: !settings.photosOnWifiOnly),
+          ),
         ),
         const Divider(),
+        const Gap(28),
+        const SyncSettings(),
         const Gap(28),
         Text(context.tr('Your account'), style: context.text.titleLarge),
         const Gap.xs(),

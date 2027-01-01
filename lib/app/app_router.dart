@@ -39,6 +39,9 @@ import 'package:nff_farmer_app/features/settings/presentation/pages/settings_pag
 import 'package:nff_farmer_app/features/settings/presentation/pages/theme_page.dart';
 import 'package:nff_farmer_app/features/showcase/presentation/pages/showcase_page.dart';
 import 'package:nff_farmer_app/features/showcase/presentation/showcase_category.dart';
+import 'package:nff_farmer_app/features/weather/presentation/pages/weather_day_page.dart';
+import 'package:nff_farmer_app/features/weather/presentation/pages/weather_month_page.dart';
+import 'package:nff_farmer_app/features/weather/presentation/pages/weather_place_page.dart';
 
 /// Turns an [AppRoute] into a page. The only file that knows every page.
 abstract final class AppRouter {
@@ -86,6 +89,15 @@ abstract final class AppRouter {
       (crop: final Crop crop, land: final LandKind land) => NameFarmPage(crop: crop, land: land),
       _ => const NameFarmPage(crop: Crop.banana, land: LandKind.river),
     },
+    AppRoute.weatherMonth => WeatherMonthPage(farmId: arguments as String?),
+    AppRoute.weatherDay => switch (arguments) {
+      (farmId: final String? farmId, day: final DateTime day) => WeatherDayPage(
+        farmId: farmId,
+        day: day,
+      ),
+      _ => WeatherDayPage(farmId: null, day: AppClock.cambodia().dayOnly),
+    },
+    AppRoute.weatherPlace => WeatherPlacePage(farmId: arguments as String?),
     AppRoute.analysis => const AnalysisPage(),
     AppRoute.costs => const CostsPage(),
     AppRoute.compare => const ComparePage(),

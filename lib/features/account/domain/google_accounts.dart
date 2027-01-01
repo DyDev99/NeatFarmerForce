@@ -2,10 +2,14 @@ import 'package:equatable/equatable.dart';
 
 /// What Google tells about a person.
 class GooglePerson extends Equatable {
-  const GooglePerson({required this.name, required this.email});
+  const GooglePerson({required this.name, required this.email, this.idToken, this.accessToken});
 
   final String name;
   final String email;
+
+  /// Google's proof for the server. Valid for about an hour. Never log it.
+  final String? idToken;
+  final String? accessToken;
 
   @override
   List<Object?> get props => <Object?>[name, email];
@@ -13,9 +17,9 @@ class GooglePerson extends Equatable {
 
 /// Why Google sign in did not work, in words for the farmer.
 enum GoogleProblem {
-  notSetUp('Google sign in is not set up yet. Use your phone number.'),
+  notSetUp('Google sign in is not set up yet.'),
   noInternet('No internet. Try again when you have a signal.'),
-  failed('Google sign in did not work. Try again, or use your phone number.');
+  failed('Google sign in did not work. Try again.');
 
   const GoogleProblem(this.message);
 

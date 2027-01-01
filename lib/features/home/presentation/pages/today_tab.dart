@@ -3,17 +3,48 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/features/account/domain/account.dart';
 import 'package:nff_farmer_app/features/account/presentation/cubit/account_cubit.dart';
+import 'package:nff_farmer_app/features/farms/domain/farm.dart';
+import 'package:nff_farmer_app/features/farms/domain/farm_care.dart';
+import 'package:nff_farmer_app/features/farms/domain/job_tick.dart';
 import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
+import 'package:nff_farmer_app/features/farms/presentation/farm_care_words.dart';
+import 'package:nff_farmer_app/features/home/presentation/cubit/jobs_cubit.dart';
 import 'package:nff_farmer_app/features/home/presentation/widgets/farms_picture.dart';
-import 'package:nff_farmer_app/features/home/presentation/widgets/job_list.dart';
+import 'package:nff_farmer_app/features/home/presentation/widgets/important_farm.dart';
+import 'package:nff_farmer_app/features/home/presentation/widgets/today_list.dart';
 import 'package:nff_farmer_app/features/home/presentation/widgets/weather_strip.dart';
+import 'package:nff_farmer_app/features/photos/presentation/widgets/my_avatar.dart';
+import 'package:nff_farmer_app/features/records/domain/work_record.dart';
+import 'package:nff_farmer_app/features/records/presentation/cubit/diary_cubit.dart';
+import 'package:nff_farmer_app/features/records/presentation/open_speaking.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
-/// The first page of every day: farms, weather and the jobs that are left.
-class TodayTab extends StatelessWidget {
+/// The first page of every day: the farm that needs the farmer most, the
+/// weather, and what else there is to do.
+class TodayTab extends StatefulWidget {
   const TodayTab({required this.onOpenWeather, super.key});
 
   final VoidCallback onOpenWeather;
+
+  @override
+  State<TodayTab> createState() => _TodayTabState();
+}
+
+class _TodayTabState extends State<TodayTab> {
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    // It may be another day when the farmer comes back to the app.
+    _life = AppLifecycleListener(onResume: () => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,14 +62,7 @@ class TodayTab extends StatelessWidget {
                 child: SingleChildScrollView(
                   child: isFirstDay
                       ? const _FirstDay()
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            FarmsPicture(farms: farms.farms),
-                            WeatherStrip(onTap: onOpenWeather),
-                            const JobList(),
-                          ],
-                        ),
+                      : _Day(farms: farms, onOpenWeather: widget.onOpenWeather),
                 ),
               ),
               Padding(
@@ -61,6 +85,54 @@ class TodayTab extends StatelessWidget {
   }
 }
 
+class _Day extends StatelessWidget {
+  const _Day({required this.farms, required this.onOpenWeather});
+
+  final FarmsState farms;
+  final VoidCallback onOpenWeather;
+
+  @override
+  Widget build(BuildContext context) {
+    final DiaryState diary = context.watch<DiaryCubit>().state;
+    if (farms.status == LoadStatus.failed || diary.status == LoadStatus.failed) {
+      return AppErrorState(
+        onRetry: () {
+          context.read<FarmsCubit>().start();
+          context.read<DiaryCubit>().start();
+        },
+      );
+    }
+    // Without the diary every farm would look forgotten.
+    if (farms.status != LoadStatus.ready || diary.status != LoadStatus.ready) {
+      return const Padding(padding: EdgeInsets.all(20), child: AppSkeletonList(rows: 3));
+    }
+    final DateTime now = AppClock.now();
+    final List<FarmTask> tasks = FarmCare.tasksOf(farms.farms.map(context.careOf));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ImportantFarm(task: tasks.firstOrNull),
+        WeatherStrip(onTap: onOpenWeather),
+        TodayList(
+          tasks: tasks.skip(1).toList(),
+          ticked: <(JobTick, Farm)>[
+            for (final JobTick t in context.watch<JobsCubit>().state)
+              if (t.day.dayOnly == now.dayOnly)
+                if (farms.byId(t.farmId) case final Farm farm) (t, farm),
+          ],
+          onTick: context.read<JobsCubit>().tick,
+          onUntick: context.read<JobsCubit>().untick,
+          done: <(WorkRecord, Farm)>[
+            for (final WorkRecord r in diary.records)
+              if (r.at.dayOnly == now.dayOnly)
+                if (farms.byId(r.farmId) case final Farm farm) (r, farm),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _Greeting extends StatelessWidget {
   const _Greeting({required this.isFirstDay});
 
@@ -76,29 +148,15 @@ class _Greeting extends StatelessWidget {
           ? context.tr(hello)
           : context.tr('$hello, {name}', <String, Object>{'name': name}),
       subtitle: context.longDate(AppClock.now()),
-      trailing: Row(
-        spacing: 10,
-        children: <Widget>[
-          IconButton(
-            tooltip: context.tr("Listen to today's page"),
-            onPressed: () =>
-                AppToast.show(context, context.tr('Reading aloud comes in the next step')),
-            style: IconButton.styleFrom(
-              backgroundColor: context.colors.quiet,
-              foregroundColor: context.colors.heading,
-              fixedSize: const Size.square(AppSpacing.touch),
-            ),
-            icon: const Icon(AppIcons.listen),
-          ),
-          Tooltip(
-            message: context.tr('Your profile'),
-            child: InkWell(
-              borderRadius: context.shape.small,
-              onTap: () => context.open(AppRoute.profile),
-              child: AppAvatar(name: name.isEmpty ? '?' : name, size: 48),
-            ),
-          ),
-        ],
+      trailing: Tooltip(
+        message: context.tr('Your profile'),
+        child: InkWell(
+          borderRadius: context.shape.small,
+          onTap: () => context.open(AppRoute.profile),
+          child: account == null
+              ? const AppAvatar(name: '?', size: 48)
+              : MyAvatar(name: name.isEmpty ? '?' : name, size: 48),
+        ),
       ),
     );
   }
@@ -122,7 +180,7 @@ class _RecordBar extends StatelessWidget {
       ),
       IconButton(
         tooltip: context.tr('Record by speaking'),
-        onPressed: () => context.open(AppRoute.speak),
+        onPressed: () => openSpeaking(context),
         iconSize: 30,
         style: IconButton.styleFrom(
           fixedSize: const Size.square(60),

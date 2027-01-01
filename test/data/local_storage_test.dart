@@ -1,18 +1,16 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nff_farmer_app/core/database/app_database.dart';
-import 'package:nff_farmer_app/core/extensions/date_extensions.dart';
 import 'package:nff_farmer_app/core/utilities/app_clock.dart';
 import 'package:nff_farmer_app/core/utilities/geometry.dart';
 import 'package:nff_farmer_app/features/account/data/local_account_repository.dart';
 import 'package:nff_farmer_app/features/account/domain/account.dart';
 import 'package:nff_farmer_app/features/farms/data/local/local_farms_repository.dart';
-import 'package:nff_farmer_app/features/farms/data/saved_sample_farms.dart';
+import 'package:nff_farmer_app/features/farms/data/remove_sample_farms.dart';
+import 'package:nff_farmer_app/features/farms/data/sample_farms.dart';
 import 'package:nff_farmer_app/features/farms/domain/crop.dart';
 import 'package:nff_farmer_app/features/farms/domain/farm.dart';
 import 'package:nff_farmer_app/features/farms/domain/land_kind.dart';
-import 'package:nff_farmer_app/features/home/data/local/local_jobs_repository.dart';
-import 'package:nff_farmer_app/features/home/domain/farm_job.dart';
 import 'package:nff_farmer_app/features/records/data/local/local_records_repository.dart';
 import 'package:nff_farmer_app/features/records/domain/work_record.dart';
 
@@ -56,16 +54,27 @@ void main() {
     expect(await farms.watchAll().first, <Farm>[smaller]);
   });
 
-  test('sample farms are added once, and a drawn field stays', () async {
-    SavedSampleFarms open() => SavedSampleFarms(LocalFarmsRepository(db.farmsDao), db.settingsDao);
-    final List<Farm> first = await open().watchAll().first;
-    expect(first.map((Farm f) => f.id), <String>['canal', 'road', 'banana']);
+  test('old sample farms go away, except one that the farmer drew', () async {
+    final LocalFarmsRepository saved = LocalFarmsRepository(db.farmsDao);
+    for (final Farm f in sampleFarms()) {
+      await saved.save(f);
+    }
+    await saved.save(sampleFarms()[1].withBorder(corners));
+    await saved.save(
+      const Farm(id: 'mine', name: 'My rice', crop: Crop.rice, land: LandKind.low, hectares: 1),
+    );
+    await db.settingsDao.writeAll(const <String, String>{'farms.samplesAdded': 'true'});
 
-    final Farm drawn = first.first.withBorder(corners);
-    await open().save(drawn);
-    final List<Farm> again = await open().watchAll().first;
-    expect(again, hasLength(3));
-    expect(again.first.border, corners);
+    FarmsWithoutSamples open() => FarmsWithoutSamples(db.farmsDao, db.settingsDao);
+    List<String> ids(List<Farm> farms) => farms.map((Farm f) => f.id).toList()..sort();
+    expect(ids(await open().watchAll().first), <String>['mine', 'road']);
+    expect(ids(await open().watchAll().first), <String>['mine', 'road']);
+  });
+
+  test('a phone without old samples keeps every farm', () async {
+    await LocalFarmsRepository(db.farmsDao).save(sampleFarms().first);
+    final FarmsWithoutSamples farms = FarmsWithoutSamples(db.farmsDao, db.settingsDao);
+    expect(await farms.watchAll().first, hasLength(1));
   });
 
   test('records come newest first', () async {
@@ -84,26 +93,8 @@ void main() {
     expect(await records.watchAll().first, <WorkRecord>[water('new', 5), water('old', 2)]);
   });
 
-  test('a job for today can be ticked', () async {
-    await db
-        .into(db.jobRows)
-        .insert(
-          JobRowsCompanion.insert(
-            id: 'water',
-            title: 'Let water in',
-            farmName: 'Canal field',
-            due: 'by 9:00',
-            day: AppClock.now().dayOnly,
-          ),
-        );
-    final LocalJobsRepository jobs = LocalJobsRepository(db.jobsDao);
-    await jobs.setDone('water', done: true);
-    final List<FarmJob> today = await jobs.watchToday().first;
-    expect(today.single.done, isTrue);
-  });
-
   test('a Google account comes back by its address', () async {
-    final LocalAccountRepository accounts = LocalAccountRepository(db.settingsDao);
+    final LocalAccountRepository accounts = LocalAccountRepository(db);
     const Account dara = Account(name: 'Dara', email: 'dara@example.com');
     await accounts.save(dara);
     expect(await accounts.current(), dara);
@@ -112,7 +103,7 @@ void main() {
   });
 
   test('signing out keeps the details on the phone', () async {
-    final LocalAccountRepository accounts = LocalAccountRepository(db.settingsDao);
+    final LocalAccountRepository accounts = LocalAccountRepository(db);
     const Account dara = Account(name: 'Dara', phone: '98 765 432', placeCode: '21010101');
     await accounts.save(dara);
     expect(await accounts.current(), dara);

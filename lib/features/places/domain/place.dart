@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:nff_farmer_app/core/localization/app_language.dart';
 import 'package:nff_farmer_app/core/utilities/geometry.dart';
+import 'package:nff_farmer_app/features/places/domain/place_lines.dart';
 
 /// A province, district, commune or village with its official code.
 ///
@@ -24,7 +25,41 @@ class Place {
   /// What kind of place, such as `District` or `Khan`. Null for villages.
   final String? unit;
 
-  String name(AppLanguage language) => language == AppLanguage.khmer ? khmer : english;
+  /// Chinese has names for the provinces only. Smaller places stay in Latin
+  /// letters, as on maps.
+  String name(AppLanguage language) => switch (language) {
+    AppLanguage.khmer => khmer,
+    AppLanguage.chinese => _chinese[code] ?? english,
+    AppLanguage.english => english,
+  };
+
+  static const Map<String, String> _chinese = <String, String>{
+    '01': '班迭棉吉',
+    '02': '马德望',
+    '03': '磅湛',
+    '04': '磅清扬',
+    '05': '磅士卑',
+    '06': '磅同',
+    '07': '贡布',
+    '08': '干丹',
+    '09': '国公',
+    '10': '桔井',
+    '11': '蒙多基里',
+    '12': '金边',
+    '13': '柏威夏',
+    '14': '波罗勉',
+    '15': '菩萨',
+    '16': '腊塔纳基里',
+    '17': '暹粒',
+    '18': '西哈努克',
+    '19': '上丁',
+    '20': '柴桢',
+    '21': '茶胶',
+    '22': '奥多棉吉',
+    '23': '白马',
+    '24': '拜林',
+    '25': '特本克蒙',
+  };
 }
 
 enum PlaceLevel {
@@ -93,10 +128,23 @@ class PlaceBook {
     return null;
   }
 
+  /// True when [point] lies in the square around [code].
+  bool isInside(MapPoint point, String code) => switch (areaOf(code)) {
+    [final MapPoint a, final MapPoint b] =>
+      point.latitude >= a.latitude &&
+          point.latitude <= b.latitude &&
+          point.longitude >= a.longitude &&
+          point.longitude <= b.longitude,
+    _ => false,
+  };
+
   /// The places one level below [code]. An empty code gives the provinces.
   List<Place> inside(String code) => _inside[code] ?? const <Place>[];
 }
 
 abstract interface class PlacesRepository {
   Future<PlaceBook> load();
+
+  /// The borders of provinces and districts.
+  Future<PlaceLines> lines();
 }

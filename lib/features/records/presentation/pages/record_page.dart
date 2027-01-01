@@ -1,5 +1,6 @@
 import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/features/records/domain/work_record.dart';
+import 'package:nff_farmer_app/features/records/presentation/open_speaking.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
 /// Choose the work by picture, or say it.
@@ -41,7 +42,7 @@ class _SpeakButton extends StatelessWidget {
     borderRadius: context.shape.card,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: () => context.open(AppRoute.speak),
+      onTap: () => openSpeaking(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Row(

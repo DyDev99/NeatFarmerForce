@@ -1,4 +1,8 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:nff_farmer_app/core/core.dart';
+import 'package:nff_farmer_app/features/farms/presentation/widgets/map_info.dart';
+import 'package:nff_farmer_app/features/sync/presentation/cubit/sync_cubit.dart';
 
 /// The white panel that rises over the lower edge of a map.
 class MapSheet extends StatelessWidget {
@@ -29,7 +33,7 @@ class MapGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 12, 16, 12),
+    padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 12, 12, 12),
     decoration: BoxDecoration(
       color: context.scheme.primary,
       borderRadius: const BorderRadius.only(
@@ -54,11 +58,31 @@ class MapGuide extends StatelessWidget {
           child: Semantics(
             liveRegion: true,
             header: true,
-            child: Text(
-              text,
-              style: context.text.titleLarge!.copyWith(color: context.scheme.onPrimary),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  text,
+                  style: context.text.titleLarge!.copyWith(color: context.scheme.onPrimary),
+                ),
+                if (!context.watch<SyncCubit>().state.online)
+                  Text(
+                    context.tr('No map pictures without internet. You can still mark your land.'),
+                    style: context.text.bodyMedium!.copyWith(color: context.scheme.onPrimary),
+                  ),
+              ],
             ),
           ),
+        ),
+        IconButton(
+          onPressed: () => showMapInfo(context),
+          tooltip: context.tr('About this map'),
+          color: context.scheme.onPrimary,
+          constraints: const BoxConstraints.tightFor(
+            width: AppSpacing.touch,
+            height: AppSpacing.touch,
+          ),
+          icon: const Icon(AppIcons.info),
         ),
       ],
     ),

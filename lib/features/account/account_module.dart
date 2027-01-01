@@ -17,10 +17,10 @@ class AccountModule implements FeatureModule {
       ..registerLazySingleton<AccountRepository>(
         () => switch (mode) {
           DataMode.mock => MockAccountRepository(),
-          DataMode.local => LocalAccountRepository(locator<AppDatabase>().settingsDao),
+          DataMode.local => LocalAccountRepository(locator<AppDatabase>()),
         },
       )
-      ..registerFactory<AccountCubit>(() => AccountCubit(locator(), locator()))
-      ..registerFactory<SignInBloc>(() => SignInBloc(locator(), locator()));
+      ..registerFactory<AccountCubit>(() => AccountCubit(locator(), locator(), locator()))
+      ..registerFactory<SignInBloc>(() => SignInBloc(locator(), locator(), locator()));
   }
 }

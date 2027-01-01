@@ -35,7 +35,7 @@ abstract final class AppIcons {
   static const IconData less = Icons.remove;
   static const IconData microphone = Icons.mic_none;
   static const IconData camera = Icons.photo_camera_outlined;
-  static const IconData listen = Icons.volume_up_outlined;
+  static const IconData photos = Icons.photo_library_outlined;
   static const IconData undo = Icons.undo;
   static const IconData locate = Icons.my_location;
   static const IconData add = Icons.add;
@@ -49,6 +49,7 @@ abstract final class AppIcons {
   static const IconData menu = Icons.menu;
   static const IconData chevron = Icons.chevron_right;
   static const IconData expand = Icons.expand_more;
+  static const IconData collapse = Icons.expand_less;
   static const IconData refresh = Icons.refresh;
   static const IconData download = Icons.file_download_outlined;
   static const IconData send = Icons.send_outlined;
@@ -86,6 +87,12 @@ abstract final class AppIcons {
   static const IconData sun = Icons.wb_sunny_outlined;
   static const IconData rain = Icons.grain;
   static const IconData waterDrop = Icons.water_drop;
+  static const IconData job = Icons.agriculture;
+  static const IconData storm = Icons.thunderstorm_outlined;
+  static const IconData wind = Icons.air;
+  static const IconData heat = Icons.thermostat;
+  static const IconData damp = Icons.water_outlined;
+  static const IconData umbrella = Icons.umbrella_outlined;
   static const IconData walk = Icons.directions_walk;
   static const IconData ruler = Icons.straighten;
   static const IconData help = Icons.help_outline;

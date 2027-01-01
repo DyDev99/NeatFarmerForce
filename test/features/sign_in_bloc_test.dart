@@ -6,10 +6,13 @@ import 'package:nff_farmer_app/features/account/data/mock_google_accounts.dart';
 import 'package:nff_farmer_app/features/account/domain/account.dart';
 import 'package:nff_farmer_app/features/account/domain/google_accounts.dart';
 import 'package:nff_farmer_app/features/account/presentation/bloc/sign_in_bloc.dart';
+import 'package:nff_farmer_app/features/sync/data/mock_sync_service.dart';
+import 'package:nff_farmer_app/features/sync/domain/sync_service.dart';
 
 void main() {
   late MockAccountRepository repository;
   late GoogleAccounts google;
+  const GoogleAccounts google_ = MockGoogleAccounts(latency: Duration.zero);
   setUp(() {
     repository = MockAccountRepository(latency: Duration.zero);
     google = const MockGoogleAccounts(latency: Duration.zero);
@@ -25,6 +28,7 @@ void main() {
       ..add(const CodeEntered('123456')),
     wait: const Duration(milliseconds: 20),
     expect: () => const <SignInState>[
+      SignInState(busy: true),
       SignInState(step: SignInStep.codeSent, account: dara),
       SignInState(step: SignInStep.codeSent, account: dara, busy: true),
       SignInState(step: SignInStep.done, account: dara),
@@ -39,12 +43,30 @@ void main() {
       ..add(const RegisterAsked(name: 'Dara', phone: '98 765 432'))
       ..add(const CodeEntered('12')),
     wait: const Duration(milliseconds: 20),
-    skip: 2,
+    skip: 3,
     expect: () => const <SignInState>[
       SignInState(step: SignInStep.codeSent, account: dara, wrongCode: true),
     ],
     verify: (_) async => expect(await repository.current(), isNull),
   );
+
+  for (final (String name, SignInEvent event, bool google) in <(String, SignInEvent, bool)>[
+    ('registering', const RegisterAsked(name: 'Dara', phone: '98 765 432'), false),
+    ('a phone number', const SignInAsked('12 345 678'), false),
+    ('Google', const GoogleAsked(), true),
+  ]) {
+    blocTest<SignInBloc, SignInState>(
+      'without internet $name says so and does not go on',
+      build: () => SignInBloc(repository, google_, MockSyncService(const SyncState(online: false))),
+      act: (SignInBloc b) => b.add(event),
+      wait: const Duration(milliseconds: 20),
+      expect: () => <SignInState>[
+        SignInState(busy: true, withGoogle: google),
+        SignInState(offline: true, withGoogle: google),
+      ],
+      verify: (_) async => expect(await repository.current(), isNull),
+    );
+  }
 
   blocTest<SignInBloc, SignInState>(
     'an unknown number is told so',

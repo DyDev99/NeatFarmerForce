@@ -1,6 +1,8 @@
-import 'package:nff_farmer_app/features/home/domain/farm_job.dart';
+import 'package:nff_farmer_app/features/farms/domain/job_tick.dart';
 
 abstract interface class JobsRepository {
-  Stream<List<FarmJob>> watchToday();
-  Future<void> setDone(String id, {required bool done});
+  /// Every tick, on all days. Emits again after every change.
+  Stream<List<JobTick>> watchTicked();
+
+  Future<void> set(JobTick job, {required bool done});
 }

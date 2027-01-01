@@ -72,4 +72,8 @@ abstract interface class AccountRepository {
   Future<void> save(Account account);
 
   Future<void> signOut();
+
+  /// Someone chose to use the app without an account.
+  Future<bool> isGuest();
+  Future<void> startAsGuest();
 }

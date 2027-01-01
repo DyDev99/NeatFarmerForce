@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 
 import 'package:nff_farmer_app/core/extensions/date_extensions.dart';
@@ -5,7 +7,8 @@ import 'package:nff_farmer_app/core/utilities/geometry.dart';
 import 'package:nff_farmer_app/features/farms/domain/crop.dart';
 import 'package:nff_farmer_app/features/farms/domain/land_kind.dart';
 
-/// How a farm is doing. Stored by name: do not rename a value.
+/// Kept with a farm in the database. Pages show `FarmCare` instead, which is
+/// worked out new each day. Stored by name: do not rename a value.
 enum FarmStatus {
   needsWater('Needs water', isGood: false),
   growingWell('Growing well', isGood: true),
@@ -30,6 +33,7 @@ class Farm extends Equatable {
     this.plantsWithFruit,
     this.status = FarmStatus.justAdded,
     this.border = const <MapPoint>[],
+    this.position,
   });
 
   final String id;
@@ -49,11 +53,19 @@ class Farm extends Equatable {
   /// Corners in order. Empty until the farmer marks them.
   final List<MapPoint> border;
 
+  /// Where the farm is, from GPS or a chosen district. Kept for farms without
+  /// a border.
+  final MapPoint? position;
+
+  /// The middle of the field on the map, or else [position].
+  MapPoint? get place => hasBorder ? centerOf(border) : position;
+
   bool get hasBorder => border.length > 2;
 
   /// Days since planting, or null when that is not known.
-  int? dayOf(DateTime now) =>
-      plantedOn == null ? null : (now.dayOnly.difference(plantedOn!.dayOnly).inHours / 24).round();
+  int? dayOf(DateTime now) => plantedOn == null
+      ? null
+      : math.max(0, (now.dayOnly.difference(plantedOn!.dayOnly).inHours / 24).round());
 
   /// Which of the four growth pictures fits now: 0 to 3.
   int stageOn(DateTime now) {
@@ -77,20 +89,24 @@ class Farm extends Equatable {
   Farm withBorder(List<MapPoint> corners) =>
       _copy(border: corners, hectares: double.parse(polygonHectares(corners).toStringAsFixed(2)));
 
-  Farm withStatus(FarmStatus value) => _copy(status: value);
+  Farm withPosition(MapPoint place) => _copy(position: place);
 
-  Farm _copy({List<MapPoint>? border, double? hectares, FarmStatus? status}) => Farm(
-    id: id,
-    name: name,
-    crop: crop,
-    land: land,
-    hectares: hectares ?? this.hectares,
-    plantedOn: plantedOn,
-    plants: plants,
-    plantsWithFruit: plantsWithFruit,
-    status: status ?? this.status,
-    border: border ?? this.border,
-  );
+  Farm withPlantedOn(DateTime day) => _copy(plantedOn: day);
+
+  Farm _copy({List<MapPoint>? border, double? hectares, DateTime? plantedOn, MapPoint? position}) =>
+      Farm(
+        id: id,
+        name: name,
+        crop: crop,
+        land: land,
+        hectares: hectares ?? this.hectares,
+        plantedOn: plantedOn ?? this.plantedOn,
+        plants: plants,
+        plantsWithFruit: plantsWithFruit,
+        status: status,
+        border: border ?? this.border,
+        position: position ?? this.position,
+      );
 
   @override
   List<Object?> get props => <Object?>[
@@ -104,5 +120,6 @@ class Farm extends Equatable {
     plantsWithFruit,
     status,
     border,
+    position,
   ];
 }

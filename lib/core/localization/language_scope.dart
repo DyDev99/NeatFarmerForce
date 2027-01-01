@@ -1,6 +1,7 @@
 import 'package:nff_farmer_app/core/flutter_ui.dart';
 import 'package:nff_farmer_app/core/localization/app_language.dart';
 import 'package:nff_farmer_app/core/localization/strings_km.dart';
+import 'package:nff_farmer_app/core/localization/strings_zh.dart';
 
 /// Gives the chosen language to every widget below it.
 class LanguageScope extends InheritedWidget {
@@ -19,7 +20,6 @@ class LanguageScope extends InheritedWidget {
 ///
 /// `context.tr('{n} farms', {'n': 3})` looks the English text up in the chosen
 /// language and falls back to English, so a missing line never breaks a page.
-/// Chinese has no texts yet: add `strings_zh.dart` and one line in [_table].
 extension Translate on BuildContext {
   String tr(String english, [Map<String, Object> values = const <String, Object>{}]) =>
       translate(LanguageScope.of(this), english, values);
@@ -27,7 +27,8 @@ extension Translate on BuildContext {
 
 Map<String, String> _table(AppLanguage language) => switch (language) {
   AppLanguage.khmer => stringsKm,
-  AppLanguage.english || AppLanguage.chinese => const <String, String>{},
+  AppLanguage.chinese => stringsZh,
+  AppLanguage.english => const <String, String>{},
 };
 
 /// The same as [Translate.tr] for code without a [BuildContext].

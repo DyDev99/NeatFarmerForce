@@ -17,7 +17,7 @@
 
 ## Add a text
 
-Write it in English inside `context.tr('...')`. Add the Khmer line to `core/localization/strings_km.dart`. A missing line shows English, so nothing breaks. For Chinese, make `strings_zh.dart` in the same form and add it in `language_scope.dart`.
+Write it in English inside `context.tr('...')`. Add the Khmer line to `core/localization/strings_km.dart` and the Chinese line to `strings_zh.dart`. A missing line shows English, so nothing breaks, but a test checks that both files have the same lines.
 
 ## Change a table
 
@@ -38,7 +38,7 @@ Since Flutter 3.47 Material is its own package. Every file takes it from `core/f
 | `test/core` | formats, land size, languages |
 | `test/features` | cubits, sign in, money, land and crops |
 | `test/data` | Drift on a real SQLite database in memory |
-| `test/app/pages_test.dart` | every page on a phone, and in Khmer, dark, with large letters at 320 wide |
+| `test/app/pages_test.dart` | every page on a phone, and in Khmer and Chinese, dark, with large letters at 320 wide |
 | `test/app/flows_test.dart` | register, Google, a job, a cost, a new farm, a border, language and theme |
 
 ## Before a release

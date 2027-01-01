@@ -34,6 +34,10 @@ enum AppRoute {
   land,
   landMatch,
   nameFarm,
+  // Weather
+  weatherMonth,
+  weatherDay,
+  weatherPlace,
   // Money
   analysis,
   costs,

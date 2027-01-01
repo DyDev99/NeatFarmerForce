@@ -68,3 +68,8 @@ key.properties
 
 # Private notes
 /docs/STATUS.md
+
+# Tests of the server rules
+/supabase/tests/node_modules/
+/supabase/tools/node_modules/
+/supabase/.temp/

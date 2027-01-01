@@ -1,0 +1,7 @@
+{
+  "name": "nff-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test rules.test.mjs" },
+  "devDependencies": { "@electric-sql/pglite": "^0.3.0" }
+}

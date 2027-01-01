@@ -33,8 +33,14 @@ class _DetailsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocConsumer<RecordFormCubit, RecordFormState>(
-    listenWhen: (RecordFormState a, RecordFormState b) => !a.saved && b.saved,
-    listener: (BuildContext context, _) => context.openInstead(AppRoute.saved),
+    listenWhen: (RecordFormState a, RecordFormState b) =>
+        (!a.saved && b.saved) || (!a.cameraProblem && b.cameraProblem),
+    listener: (BuildContext context, RecordFormState state) => state.saved
+        ? context.openInstead(AppRoute.saved)
+        : AppToast.show(
+            context,
+            context.tr('The camera did not open. Allow it in the settings of your phone.'),
+          ),
     builder: (BuildContext context, RecordFormState state) {
       final RecordFormCubit cubit = context.read<RecordFormCubit>();
       final List<Farm> farms = context.watch<FarmsCubit>().state.farms;
@@ -67,7 +73,9 @@ class _DetailsView extends StatelessWidget {
               ),
             ],
           ),
-          _MoneyRow(kind: state.kind, onChanged: cubit.setMoney),
+          _MoneyRow(kind: state.kind, onChanged: cubit.setMoney, onPhoto: cubit.takePhoto),
+          if (state.photos.isNotEmpty)
+            _NewPhotos(photos: state.photos, onRemove: cubit.removePhoto),
         ],
       );
     },
@@ -106,11 +114,60 @@ class _FarmChoice extends StatelessWidget {
   );
 }
 
+/// Photos that are not saved yet. Tap one to take it away.
+class _NewPhotos extends StatelessWidget {
+  const _NewPhotos({required this.photos, required this.onRemove});
+
+  final List<Uint8List> photos;
+  final ValueChanged<Uint8List> onRemove;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: AppSpacing.xs,
+    runSpacing: AppSpacing.xs,
+    children: <Widget>[
+      for (final Uint8List photo in photos)
+        Semantics(
+          button: true,
+          label: context.tr('Remove this photo'),
+          child: InkWell(
+            onTap: () => onRemove(photo),
+            child: Stack(
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: context.shape.small,
+                  child: Image.memory(
+                    photo,
+                    width: 96,
+                    height: 96,
+                    fit: BoxFit.cover,
+                    cacheWidth: 288,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+                const Positioned(
+                  top: 4,
+                  right: 4,
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: Colors.black54,
+                    child: Icon(AppIcons.close, size: AppIcons.sm, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 class _MoneyRow extends StatelessWidget {
-  const _MoneyRow({required this.kind, required this.onChanged});
+  const _MoneyRow({required this.kind, required this.onChanged, required this.onPhoto});
 
   final WorkKind kind;
   final ValueChanged<String> onChanged;
+  final VoidCallback onPhoto;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -131,7 +188,7 @@ class _MoneyRow extends StatelessWidget {
         width: 104,
         height: 62,
         child: FilledButton(
-          onPressed: () => AppToast.show(context, context.tr('The camera comes in the next step')),
+          onPressed: onPhoto,
           style: FilledButton.styleFrom(
             padding: EdgeInsets.zero,
             backgroundColor: context.colors.quiet,

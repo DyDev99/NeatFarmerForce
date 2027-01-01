@@ -6,7 +6,9 @@ import 'package:nff_farmer_app/features/account/presentation/cubit/account_cubit
 import 'package:nff_farmer_app/features/farms/domain/farm.dart';
 import 'package:nff_farmer_app/features/farms/presentation/cubit/border_cubit.dart';
 import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
+import 'package:nff_farmer_app/features/farms/presentation/farm_words.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/farm_map.dart';
+import 'package:nff_farmer_app/features/farms/presentation/widgets/field_colors.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/home_on_map.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/map_sheet.dart';
 import 'package:nff_farmer_app/features/places/domain/place.dart';
@@ -30,7 +32,10 @@ class DrawBorderPage extends StatelessWidget {
         farm: farm,
         start: border.length > 2
             ? MapView.fit(border, area: const Size(240, 240))
-            : homeOnMap(context),
+            : farm?.place == null
+            ? homeOnMap(context)
+            // A district is only about right: the farmer comes closer alone.
+            : (farm!.place!, 15),
       ),
     );
   }
@@ -90,11 +95,47 @@ class _DrawViewState extends State<_DrawView> {
   String _guide(BorderState state) => switch (state) {
     BorderState(closed: false) when _far => 'Find your land. Tap to come closer',
     BorderState(closed: true, canSave: false) => 'The lines cross. Drag the points into order',
-    BorderState(closed: true) => 'Is this right? Drag a point to move it',
+    BorderState(closed: true) => 'Is this right? Drag a point, or tap + for a new one',
     BorderState(corners: <MapPoint>[]) => 'Tap the first corner of your land',
     BorderState(canClose: true) => 'Tap the next corner, or finish',
     _ => 'Now tap the next corner',
   };
+
+  /// The farmer's other fields, thin and with their names, so that nobody draws
+  /// the same land twice.
+  List<Widget> _otherFields(BuildContext context, MapView view) {
+    final List<Farm> farms = context.watch<FarmsCubit>().state.farms;
+    final Rect screen = Offset.zero & view.size;
+    return <Widget>[
+      for (final Farm f in farms)
+        if (f.hasBorder && f.id != widget.farm?.id)
+          if (f.border.map(view.toScreen).toList() case final List<Offset> corners
+              when (Path()..addPolygon(corners, true)).getBounds().overlaps(screen)) ...<Widget>[
+            BorderShape(
+              BorderPainter(
+                corners: corners,
+                closed: true,
+                line: FieldColors.of(f, farms),
+                dotRadius: 0,
+                width: 1.5,
+              ),
+            ),
+            FieldName(name: f.title(context), at: view.toScreen(centerOf(f.border))),
+          ],
+    ];
+  }
+
+  /// A plus in the middle of a side, when the side is long enough for it.
+  static Widget? _between(BorderCubit cubit, MapView view, int i, MapPoint p, MapPoint next) {
+    final Offset a = view.toScreen(p);
+    final Offset b = view.toScreen(next);
+    return (b - a).distance < 110
+        ? null
+        : NewCornerHandle(
+            at: (a + b) / 2,
+            onTap: () => cubit.insertAfter(i, view.toGround((a + b) / 2)),
+          );
+  }
 
   @override
   Widget build(BuildContext context) => BlocBuilder<BorderCubit, BorderState>(
@@ -119,6 +160,7 @@ class _DrawViewState extends State<_DrawView> {
                       ? _map.currentState!.moveTo(point, zoom: view.zoom + 3)
                       : cubit.addCorner(point),
                   overlay: (BuildContext context, MapView view) => <Widget>[
+                    ..._otherFields(context, view),
                     BorderShape(
                       BorderPainter(
                         corners: state.corners.map(view.toScreen).toList(),
@@ -129,11 +171,15 @@ class _DrawViewState extends State<_DrawView> {
                       ),
                     ),
                     const MapButtons(),
+                    if (state.closed && state.corners.length < BorderCubit.maxCorners)
+                      for (final (int i, MapPoint p) in state.corners.indexed)
+                        ?_between(cubit, view, i, p, state.corners[(i + 1) % state.corners.length]),
                     for (final (int i, MapPoint p) in state.corners.indexed)
                       CornerHandle(
                         key: ValueKey<int>(i),
                         number: i + 1,
                         at: view.toScreen(p),
+                        onStart: cubit.startMove,
                         onMoved: (Offset by) =>
                             cubit.moveCorner(i, view.toGround(view.toScreen(p) + by)),
                       ),
@@ -218,10 +264,17 @@ class _DrawViewState extends State<_DrawView> {
 
 /// A numbered point to drag. The touch area is bigger than the picture.
 class CornerHandle extends StatefulWidget {
-  const CornerHandle({required this.number, required this.at, required this.onMoved, super.key});
+  const CornerHandle({
+    required this.number,
+    required this.at,
+    required this.onMoved,
+    super.key,
+    this.onStart,
+  });
 
   final int number;
   final Offset at;
+  final VoidCallback? onStart;
   final ValueChanged<Offset> onMoved;
 
   @override
@@ -241,6 +294,7 @@ class _CornerHandleState extends State<CornerHandle> {
         behavior: HitTestBehavior.opaque,
         onTap: () {},
         onPanDown: (_) => setState(() => _held = true),
+        onPanStart: (_) => widget.onStart?.call(),
         onPanUpdate: (DragUpdateDetails d) => widget.onMoved(d.delta),
         onPanEnd: (_) => setState(() => _held = false),
         onPanCancel: () => setState(() => _held = false),
@@ -270,6 +324,71 @@ class _CornerHandleState extends State<CornerHandle> {
               ),
             ),
           ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A small plus between two corners. A tap makes a corner there.
+class NewCornerHandle extends StatelessWidget {
+  const NewCornerHandle({required this.at, required this.onTap, super.key});
+
+  final Offset at;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: at.dx - 24,
+    top: at.dy - 24,
+    child: Semantics(
+      button: true,
+      label: context.tr('New corner'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: AppLook.light.palette.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(AppIcons.add, size: 16, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The name of a field that is there already.
+class FieldName extends StatelessWidget {
+  const FieldName({required this.name, required this.at, super.key});
+
+  final String name;
+  final Offset at;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: at.dx - 60,
+    top: at.dy - 12,
+    width: 120,
+    child: IgnorePointer(
+      child: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        textScaler: TextScaler.noScaling,
+        style: context.text.titleSmall!.copyWith(
+          color: Colors.white,
+          shadows: const <Shadow>[Shadow(blurRadius: 4), Shadow(blurRadius: 4)],
         ),
       ),
     ),

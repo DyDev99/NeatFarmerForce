@@ -18,12 +18,6 @@ extension FarmWords on Farm {
   String size(BuildContext context) =>
       context.tr('{n} hectares', <String, Object>{'n': AppFormat.hectares(hectares)});
 
-  String statusText(BuildContext context) => status == FarmStatus.readySoon
-      ? context.tr('{n} bunches ready soon', <String, Object>{'n': 2})
-      : context.tr(status.label);
-
-  AppTone get tone => status.isGood ? AppTone.success : AppTone.warning;
-
   /// Names of the sample farms are translated. Names a farmer wrote are not.
   String title(BuildContext context) => context.tr(name);
 }

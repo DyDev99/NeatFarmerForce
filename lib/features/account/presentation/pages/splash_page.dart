@@ -33,13 +33,19 @@ class _SplashPageState extends State<SplashPage> {
     super.dispose();
   }
 
-  void _goOn() {
+  Future<void> _goOn() async {
     if (_left || !mounted) {
       return;
     }
     _left = true;
-    final bool signedIn = context.read<AccountCubit>().state != null;
-    context.openFresh(signedIn ? AppRoute.home : AppRoute.chooseLanguage);
+    final AccountCubit account = context.read<AccountCubit>();
+    // Only looks on the phone, so a farmer without internet stays signed in.
+    await account.ready;
+    if (mounted) {
+      await context.openFresh(
+        account.state != null || account.isGuest ? AppRoute.home : AppRoute.chooseLanguage,
+      );
+    }
   }
 
   @override

@@ -12,7 +12,7 @@ void main() {
   tearDown(() => db.close());
 
   test('settings start with the usual values and come back as saved', () async {
-    final LocalSettingsRepository settings = LocalSettingsRepository(db.settingsDao);
+    final LocalSettingsRepository settings = LocalSettingsRepository(db);
     expect(await settings.load(), const AppSettings());
 
     const AppSettings mine = AppSettings(
@@ -20,6 +20,7 @@ void main() {
       letterSize: LetterSize.large,
       language: AppLanguage.khmer,
       reminders: <ReminderKind>{},
+      photosOnWifiOnly: false,
     );
     await settings.save(mine);
     expect(await settings.load(), mine);

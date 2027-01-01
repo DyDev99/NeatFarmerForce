@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:nff_farmer_app/app/app.dart';
+import 'package:nff_farmer_app/core/dependency_injection/feature_module.dart';
 import 'package:nff_farmer_app/core/dependency_injection/injector.dart';
 import 'package:nff_farmer_app/core/flutter_ui.dart';
 import 'package:nff_farmer_app/features/account/data/firebase_google_accounts.dart';
@@ -8,6 +11,7 @@ import 'package:nff_farmer_app/features/account/data/mock_google_accounts.dart';
 import 'package:nff_farmer_app/features/farms/data/gps_location.dart';
 import 'package:nff_farmer_app/features/farms/data/sample_location.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/farm_map.dart';
+import 'package:nff_farmer_app/features/sync/data/background_sync.dart';
 
 /// Firebase is set up for Android and iOS.
 bool get _onPhone =>
@@ -17,15 +21,22 @@ bool get _onPhone =>
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Sample data in memory. Use `configureDependencies(mode: DataMode.local)`
-  // to start empty and keep everything in SQLite on the phone.
-  // Google Maps and GPS are set up for iOS only so far.
-  final bool iPhone = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  // A phone starts empty and keeps the farmer's own data in SQLite. Anywhere
+  // else shows sample data in memory.
+  // Phones have a real map and GPS. Anywhere else shows the sample picture.
   configureDependencies(
-    keepFarms: _onPhone,
+    mode: _onPhone ? DataMode.local : DataMode.mock,
     google: _onPhone ? FirebaseGoogleAccounts() : const MockGoogleAccounts(),
-    map: iPhone ? MapSource.google : MapSource.picture,
-    location: iPhone ? const GpsLocation() : const SampleLocation(),
+    map: switch (defaultTargetPlatform) {
+      TargetPlatform.iOS when _onPhone => MapSource.google,
+      // `MapSource.google` works here too, once Google accepts ANDROID_MAP_KEY.
+      TargetPlatform.android when _onPhone => MapSource.satellite,
+      _ => MapSource.picture,
+    },
+    location: _onPhone ? const GpsLocation() : const SampleLocation(),
   );
   runApp(const FarmerApp());
+  if (_onPhone) {
+    unawaited(planBackgroundSync());
+  }
 }

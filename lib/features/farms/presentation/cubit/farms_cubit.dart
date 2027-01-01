@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:nff_farmer_app/core/utilities/app_clock.dart';
 import 'package:nff_farmer_app/core/utilities/geometry.dart';
 import 'package:nff_farmer_app/core/utilities/load_status.dart';
+import 'package:nff_farmer_app/core/utilities/new_id.dart';
 import 'package:nff_farmer_app/features/farms/domain/crop.dart';
 import 'package:nff_farmer_app/features/farms/domain/farm.dart';
 import 'package:nff_farmer_app/features/farms/domain/farms_repository.dart';
@@ -80,7 +81,7 @@ class FarmsCubit extends Cubit<FarmsState> {
   }) async {
     final DateTime now = AppClock.now();
     final Farm farm = Farm(
-      id: 'farm-${state.farms.length + 1}-${now.microsecondsSinceEpoch}',
+      id: newId(),
       name: name.trim(),
       crop: crop,
       land: land,
@@ -95,7 +96,8 @@ class FarmsCubit extends Cubit<FarmsState> {
   Future<void> saveBorder(Farm farm, List<MapPoint> corners) =>
       _repository.save(farm.withBorder(corners));
 
-  Future<void> setStatus(Farm farm, FarmStatus status) => _repository.save(farm.withStatus(status));
+  Future<void> savePosition(Farm farm, MapPoint place) =>
+      _repository.save(farm.withPosition(place));
 
   @override
   Future<void> close() async {

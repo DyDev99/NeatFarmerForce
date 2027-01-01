@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:nff_farmer_app/features/account/domain/account.dart';
 import 'package:nff_farmer_app/features/account/domain/google_accounts.dart';
+import 'package:nff_farmer_app/features/sync/domain/sync_service.dart';
 
 sealed class SignInEvent extends Equatable {
   const SignInEvent();
@@ -57,6 +60,7 @@ class SignInState extends Equatable {
     this.withGoogle = false,
     this.isNew = false,
     this.googleProblem,
+    this.offline = false,
   });
 
   final SignInStep step;
@@ -72,6 +76,9 @@ class SignInState extends Equatable {
   final bool isNew;
   final GoogleProblem? googleProblem;
 
+  /// The server did not answer, so nobody can sign in now.
+  final bool offline;
+
   @override
   List<Object?> get props => <Object?>[
     step,
@@ -81,21 +88,15 @@ class SignInState extends Equatable {
     withGoogle,
     isNew,
     googleProblem,
+    offline,
   ];
 }
 
 /// Registering and signing in share one flow: number, code, done. With Google
 /// it is one step.
 class SignInBloc extends Bloc<SignInEvent, SignInState> {
-  SignInBloc(this._repository, this._google) : super(const SignInState()) {
-    on<RegisterAsked>(
-      (RegisterAsked e, Emitter<SignInState> emit) => emit(
-        SignInState(
-          step: SignInStep.codeSent,
-          account: Account(name: e.name.trim(), phone: e.phone.trim()),
-        ),
-      ),
-    );
+  SignInBloc(this._repository, this._google, [this._sync]) : super(const SignInState()) {
+    on<RegisterAsked>(_onRegisterAsked);
     on<SignInAsked>(_onSignInAsked);
     on<CodeEntered>(_onCodeEntered);
     on<GoogleAsked>(_onGoogleAsked);
@@ -104,9 +105,37 @@ class SignInBloc extends Bloc<SignInEvent, SignInState> {
   final AccountRepository _repository;
   final GoogleAccounts _google;
 
+  /// Null in tests that do not care about the internet.
+  final SyncService? _sync;
+
+  /// Emits the answer itself when there is no internet.
+  Future<bool> _noInternet(Emitter<SignInState> emit, {bool withGoogle = false}) async {
+    if (_sync == null || await _sync.checkOnline()) {
+      return false;
+    }
+    emit(SignInState(offline: true, withGoogle: withGoogle));
+    return true;
+  }
+
+  Future<void> _onRegisterAsked(RegisterAsked event, Emitter<SignInState> emit) async {
+    emit(const SignInState(busy: true));
+    if (_sync != null && await _noInternet(emit)) {
+      return;
+    }
+    emit(
+      SignInState(
+        step: SignInStep.codeSent,
+        account: Account(name: event.name.trim(), phone: event.phone.trim()),
+      ),
+    );
+  }
+
   Future<void> _onSignInAsked(SignInAsked event, Emitter<SignInState> emit) async {
     final String phone = event.phone.trim();
     emit(const SignInState(busy: true));
+    if (await _noInternet(emit)) {
+      return;
+    }
     final Account? known = await _repository.find(phone);
     emit(
       SignInState(
@@ -135,6 +164,9 @@ class SignInBloc extends Bloc<SignInEvent, SignInState> {
       return;
     }
     emit(const SignInState(busy: true, withGoogle: true));
+    if (await _noInternet(emit, withGoogle: true)) {
+      return;
+    }
     try {
       final GooglePerson? person = await _google.choose();
       if (person == null) {
@@ -144,6 +176,10 @@ class SignInBloc extends Bloc<SignInEvent, SignInState> {
       final Account? known = await _repository.findByEmail(person.email);
       final Account account = known ?? Account(name: person.name, email: person.email);
       await _repository.save(account);
+      if (person.idToken case final String token) {
+        // The pages do not wait. Without it the farms stay on the phone.
+        unawaited(_sync?.connect(idToken: token, accessToken: person.accessToken));
+      }
       emit(
         SignInState(
           step: SignInStep.done,

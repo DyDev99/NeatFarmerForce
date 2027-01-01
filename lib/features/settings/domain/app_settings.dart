@@ -26,13 +26,16 @@ enum ReminderKind {
 }
 
 enum ReminderTime {
-  early('Early'),
-  noon('Noon'),
-  evening('Evening');
+  early('Early', 6),
+  noon('Noon', 12),
+  evening('Evening', 18);
 
-  const ReminderTime(this.label);
+  const ReminderTime(this.label, this.hour);
 
   final String label;
+
+  /// On a clock in Cambodia.
+  final int hour;
 }
 
 /// What a farmer can choose about the app.
@@ -48,6 +51,7 @@ class AppSettings extends Equatable {
       ReminderKind.jobs,
     },
     this.reminderTime = ReminderTime.early,
+    this.photosOnWifiOnly = true,
   });
 
   final AppLook look;
@@ -59,6 +63,9 @@ class AppSettings extends Equatable {
   final Set<ReminderKind> reminders;
   final ReminderTime reminderTime;
 
+  /// Photos are big, and mobile internet costs money.
+  final bool photosOnWifiOnly;
+
   AppSettings copyWith({
     AppLook? look,
     LetterSize? letterSize,
@@ -66,6 +73,7 @@ class AppSettings extends Equatable {
     AppLanguage? voice,
     Set<ReminderKind>? reminders,
     ReminderTime? reminderTime,
+    bool? photosOnWifiOnly,
   }) => AppSettings(
     look: look ?? this.look,
     letterSize: letterSize ?? this.letterSize,
@@ -73,8 +81,17 @@ class AppSettings extends Equatable {
     voice: voice ?? this.voice,
     reminders: reminders ?? this.reminders,
     reminderTime: reminderTime ?? this.reminderTime,
+    photosOnWifiOnly: photosOnWifiOnly ?? this.photosOnWifiOnly,
   );
 
   @override
-  List<Object?> get props => <Object?>[look, letterSize, language, voice, reminders, reminderTime];
+  List<Object?> get props => <Object?>[
+    look,
+    letterSize,
+    language,
+    voice,
+    reminders,
+    reminderTime,
+    photosOnWifiOnly,
+  ];
 }

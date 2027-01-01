@@ -1,4 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:nff_farmer_app/core/core.dart';
+import 'package:nff_farmer_app/features/account/presentation/cubit/account_cubit.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
 class JoinPage extends StatelessWidget {
@@ -27,7 +30,12 @@ class JoinPage extends StatelessWidget {
       AppButton.text(
         label: context.tr('Look around first'),
         expand: true,
-        onPressed: () => context.openFresh(AppRoute.home),
+        onPressed: () async {
+          await context.read<AccountCubit>().lookAround();
+          if (context.mounted) {
+            await context.openFresh(AppRoute.home);
+          }
+        },
       ),
     ],
     children: <Widget>[

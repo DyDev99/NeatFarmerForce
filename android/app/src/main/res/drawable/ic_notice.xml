@@ -1,0 +1,9 @@
+<!-- A cloud with rain, white as Android wants it in the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M7,14a4,4 0,0 1,0.5 -8a5.5,5.5 0,0 1,10.3 1.8A3.2,3.2 0,0 1,17.5 14Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M8,17.5l-1,3M12.5,17.5l-1,3M17,17.5l-1,3"/>
+</vector>

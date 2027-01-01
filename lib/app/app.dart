@@ -8,11 +8,15 @@ import 'package:nff_farmer_app/features/account/presentation/cubit/account_cubit
 import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
 import 'package:nff_farmer_app/features/home/presentation/cubit/jobs_cubit.dart';
 import 'package:nff_farmer_app/features/money/presentation/cubit/last_season_cubit.dart';
+import 'package:nff_farmer_app/features/photos/presentation/cubit/photos_cubit.dart';
 import 'package:nff_farmer_app/features/places/presentation/places_cubit.dart';
 import 'package:nff_farmer_app/features/records/presentation/cubit/diary_cubit.dart';
 import 'package:nff_farmer_app/features/settings/domain/app_settings.dart';
 import 'package:nff_farmer_app/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:nff_farmer_app/features/sync/presentation/cubit/sync_cubit.dart';
+import 'package:nff_farmer_app/features/sync/presentation/widgets/sync_keeper.dart';
 import 'package:nff_farmer_app/features/weather/presentation/cubit/weather_cubit.dart';
+import 'package:nff_farmer_app/features/weather/presentation/weather_keeper.dart';
 
 /// Neat FarmerForce, the farmer app.
 class FarmerApp extends StatelessWidget {
@@ -32,7 +36,9 @@ class FarmerApp extends StatelessWidget {
       BlocProvider<FarmsCubit>(create: (_) => locator<FarmsCubit>()..start()),
       BlocProvider<DiaryCubit>(create: (_) => locator<DiaryCubit>()..start()),
       BlocProvider<JobsCubit>(create: (_) => locator<JobsCubit>()..start()),
-      BlocProvider<WeatherCubit>(create: (_) => locator<WeatherCubit>()..load()),
+      BlocProvider<PhotosCubit>(create: (_) => locator<PhotosCubit>()..start()),
+      BlocProvider<SyncCubit>(create: (_) => locator<SyncCubit>()..start(), lazy: false),
+      BlocProvider<WeatherCubit>(create: (_) => locator<WeatherCubit>()),
       BlocProvider<LastSeasonCubit>(create: (_) => locator<LastSeasonCubit>()..load()),
     ],
     child: BlocBuilder<SettingsCubit, AppSettings>(
@@ -56,7 +62,7 @@ class FarmerApp extends StatelessWidget {
                   (phoneScale * settings.letterSize.scale).clamp(.85, 1.6),
                 ),
               ),
-              child: child!,
+              child: SyncKeeper(child: WeatherKeeper(child: child!)),
             );
           },
         ),

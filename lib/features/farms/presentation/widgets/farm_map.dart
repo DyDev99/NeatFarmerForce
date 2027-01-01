@@ -8,11 +8,20 @@ import 'package:nff_farmer_app/core/utilities/geometry.dart';
 import 'package:nff_farmer_app/features/farms/data/sample_farms.dart';
 import 'package:nff_farmer_app/features/farms/domain/crop.dart';
 import 'package:nff_farmer_app/features/farms/domain/phone_location.dart';
+import 'package:nff_farmer_app/features/farms/presentation/widgets/satellite_map.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
-/// What lies under the border: Google's photos from above, or one sample
-/// picture where Google Maps is not set up, such as in tests.
-enum MapSource { google, picture }
+/// What lies under the border.
+enum MapSource {
+  /// Google Maps. Needs a key and a billing account.
+  google,
+
+  /// Esri's photos from above. Works without Google.
+  satellite,
+
+  /// One sample picture, for tests and the browser.
+  picture,
+}
 
 /// Turns places on the earth into points on the screen and back, the same way
 /// as Google Maps does.
@@ -33,22 +42,34 @@ class MapView {
   final EdgeInsets padding;
 
   /// The whole world is 256 points wide at zoom 0 and doubles with each step.
-  static (double, double) _onWorld(MapPoint p) {
-    final double s = math.sin(p.latitude * math.pi / 180);
-    return (p.longitude / 360 + .5, .5 - math.log((1 + s) / (1 - s)) / (4 * math.pi));
-  }
-
   double get _world => 256 * math.pow(2, zoom).toDouble();
   Offset get _middle => padding.deflateRect(Offset.zero & size).center;
 
   Offset toScreen(MapPoint p) {
-    final (double x, double y) = _onWorld(p);
-    final (double cx, double cy) = _onWorld(center);
+    final (double x, double y) = worldOf(p);
+    final (double cx, double cy) = worldOf(center);
     return Offset((x - cx) * _world, (y - cy) * _world) + _middle;
   }
 
+  /// The same for a point that [worldOf] gave, without working it out again.
+  Offset fromWorld(double x, double y) {
+    final (double cx, double cy) = worldOf(center);
+    return Offset((x - cx) * _world, (y - cy) * _world) + _middle;
+  }
+
+  Offset toWorld(Offset o) {
+    final (double cx, double cy) = worldOf(center);
+    return Offset(cx, cy) + (o - _middle) / _world;
+  }
+
+  bool sameAs(MapView other) =>
+      size == other.size &&
+      center == other.center &&
+      zoom == other.zoom &&
+      padding == other.padding;
+
   MapPoint toGround(Offset o) {
-    final (double cx, double cy) = _onWorld(center);
+    final (double cx, double cy) = worldOf(center);
     final Offset d = (o - _middle) / _world;
     final double n = math.pi * (1 - 2 * (cy + d.dy));
     return MapPoint(
@@ -67,8 +88,8 @@ class MapView {
     double high(double Function(MapPoint) f) => points.map(f).reduce(math.max);
     final MapPoint a = MapPoint(high((MapPoint p) => p.latitude), low((MapPoint p) => p.longitude));
     final MapPoint b = MapPoint(low((MapPoint p) => p.latitude), high((MapPoint p) => p.longitude));
-    final (double ax, double ay) = _onWorld(a);
-    final (double bx, double by) = _onWorld(b);
+    final (double ax, double ay) = worldOf(a);
+    final (double bx, double by) = worldOf(b);
     final double share = math.max((bx - ax) * 256 / area.width, (by - ay) * 256 / area.height);
     return (
       centerOf(<MapPoint>[a, b]),
@@ -118,6 +139,7 @@ class FarmMapState extends State<FarmMap> {
   late double _zoom = widget.zoom;
   late final MapSource _source = widget.source ?? locator<MapSource>();
   google.GoogleMapController? _controller;
+  final GlobalKey<SatelliteMapState> _satellite = GlobalKey<SatelliteMapState>();
   MapPoint? _me;
   Size _size = Size.zero;
 
@@ -135,16 +157,19 @@ class FarmMapState extends State<FarmMap> {
   void moveTo(MapPoint center, {double? zoom}) {
     if (_source == MapSource.google) {
       _controller?.animateCamera(google.CameraUpdate.newLatLngZoom(_latLng(center), zoom ?? _zoom));
+    } else if (_source == MapSource.satellite) {
+      _satellite.currentState?.glideTo(center, zoom ?? _zoom);
     } else {
       _moved(center, zoom ?? _zoom);
     }
   }
 
   /// Shows all of [points], such as the corners of a commune.
-  void showAll(List<MapPoint> points) {
+  void showAll(List<MapPoint> points, {double maxZoom = 19}) {
     final (MapPoint center, double zoom) = MapView.fit(
       points,
-      area: widget.padding.deflateSize(_size),
+      area: widget.padding.deflateSize(_size) * .8,
+      maxZoom: maxZoom,
     );
     moveTo(center, zoom: zoom);
   }
@@ -201,6 +226,16 @@ class FarmMapState extends State<FarmMap> {
           children: <Widget>[
             if (_source == MapSource.google)
               widget.interactive ? _google() : IgnorePointer(child: _google())
+            else if (_source == MapSource.satellite)
+              SatelliteMap(
+                key: _satellite,
+                center: _center,
+                zoom: _zoom,
+                padding: widget.padding,
+                interactive: widget.interactive,
+                onMoved: _moved,
+                onTap: (MapPoint p) => widget.onTap?.call(p, this.view),
+              )
             else
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -263,22 +298,82 @@ class _MapButtonsState extends State<MapButtons> {
     child: Column(
       spacing: AppSpacing.xs,
       children: <Widget>[
-        RoundIconButton(
+        _MapButton(
           icon: AppIcons.locate,
+          word: context.tr('Me'),
           label: context.tr('Show where I am'),
           onPressed: _busy ? null : _locate,
         ),
-        RoundIconButton(
+        _MapButton(
           icon: AppIcons.add,
+          word: context.tr('Closer'),
           label: context.tr('Closer'),
           onPressed: () => FarmMap.of(context).zoomBy(1),
         ),
-        RoundIconButton(
+        _MapButton(
           icon: AppIcons.less,
+          word: context.tr('Further'),
           label: context.tr('Further away'),
           onPressed: () => FarmMap.of(context).zoomBy(-1),
         ),
       ],
+    ),
+  );
+}
+
+/// An icon with a word under it, big enough for a thumb.
+class _MapButton extends StatelessWidget {
+  const _MapButton({
+    required this.icon,
+    required this.word,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String word;
+
+  /// The whole sentence, for a long press and for screen readers.
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Material(
+        color: context.scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 64,
+            height: 54,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(icon, color: context.colors.heading),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        word,
+                        textScaler: TextScaler.noScaling,
+                        style: context.text.labelMedium!.copyWith(color: context.colors.heading),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -292,16 +387,24 @@ class _MeDot extends StatelessWidget {
   Widget build(BuildContext context) => Positioned(
     left: at.dx - 11,
     top: at.dy - 11,
-    child: IgnorePointer(
-      child: Container(
-        width: 22,
-        height: 22,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A73E8),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
-        ),
-      ),
+    child: const IgnorePointer(child: MeDotPicture(size: 22)),
+  );
+}
+
+/// The blue dot that stands for the farmer.
+class MeDotPicture extends StatelessWidget {
+  const MeDotPicture({required this.size, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: const Color(0xFF1A73E8),
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white, width: 3),
     ),
   );
 }
@@ -449,12 +552,26 @@ class CropPin extends StatelessWidget {
     width: size,
     height: size * 1.2,
     child: IgnorePointer(
-      child: CustomPaint(
-        painter: const _PinPainter(),
-        child: Align(
-          alignment: const Alignment(0, -.42),
-          child: AppPicture(crop.picture, size: size * .58, ground: false),
-        ),
+      child: CropPinPicture(crop: crop, size: size),
+    ),
+  );
+}
+
+class CropPinPicture extends StatelessWidget {
+  const CropPinPicture({required this.crop, required this.size, super.key});
+
+  final Crop crop;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size * 1.2,
+    child: CustomPaint(
+      painter: const _PinPainter(),
+      child: Align(
+        alignment: const Alignment(0, -.42),
+        child: AppPicture(crop.picture, size: size * .58, ground: false),
       ),
     ),
   );

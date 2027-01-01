@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nff_farmer_app/core/core.dart';
+import 'package:nff_farmer_app/features/account/domain/account.dart';
+import 'package:nff_farmer_app/features/account/domain/sign_in_ways.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/farm_map.dart';
+import 'package:nff_farmer_app/features/home/presentation/widgets/important_farm.dart';
 
 import '../support/test_app.dart';
 
@@ -29,7 +32,32 @@ void main() {
     await tester.tapText('Do this later');
     expect(find.textContaining('Welcome, Dara'), findsOneWidget);
     await tester.stopApp();
-  });
+  }, skip: !phoneSignIn);
+
+  testWidgets('nobody can sign in with a phone number while that is hidden', (
+    WidgetTester tester,
+  ) async {
+    for (final AppRoute page in <AppRoute>[AppRoute.register, AppRoute.signIn]) {
+      await startApp(tester, at: page, signedIn: false);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Send me a code'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      await tester.stopApp();
+    }
+  }, skip: phoneSignIn);
+
+  testWidgets('an account with a number is warned before it signs out', (
+    WidgetTester tester,
+  ) async {
+    await startApp(
+      tester,
+      at: AppRoute.profile,
+      account: const Account(name: 'Dara', phone: '98 765 432'),
+    );
+    await tester.tapText('Sign out');
+    expect(find.textContaining('closed for now'), findsOneWidget);
+    await tester.stopApp();
+  }, skip: phoneSignIn);
 
   testWidgets('Google needs the agreement first, then registers', (WidgetTester tester) async {
     await startApp(tester, at: AppRoute.register, signedIn: false);
@@ -45,11 +73,24 @@ void main() {
     await tester.stopApp();
   });
 
-  testWidgets('one job less after a tap', (WidgetTester tester) async {
+  testWidgets('home puts the farm first that needs most, until it is done', (
+    WidgetTester tester,
+  ) async {
     await startApp(tester);
-    expect(find.text('2 jobs left today'), findsOneWidget);
-    await tester.tapText('Let water in');
-    expect(find.text('1 job left today'), findsOneWidget);
+    Finder first(String text) =>
+        find.descendant(of: find.byType(ImportantFarm), matching: find.text(text));
+    // The corn had no water since it was planted, the rice for 6 days.
+    expect(first('Road field'), findsOneWidget);
+    expect(first('No watering written down yet'), findsOneWidget);
+    expect(find.text('Done today'), findsNothing);
+
+    await tester.tapText('I did it');
+    expect(find.text('Water'), findsOneWidget);
+    await tester.tapText('Save');
+    await tester.tapText('Done');
+    expect(first('Road field'), findsNothing);
+    expect(first('Banana garden'), findsOneWidget);
+    expect(find.text('Done today', skipOffstage: false), findsOneWidget);
     await tester.stopApp();
   });
 
@@ -102,6 +143,15 @@ void main() {
     expect(find.text('3 corners'), findsOneWidget);
     await tester.tapText('Close the border');
     expect(find.text('Save this border'), findsOneWidget);
+    await tester.stopApp();
+  });
+
+  testWidgets('Chinese changes the whole app', (WidgetTester tester) async {
+    await startApp(tester, at: AppRoute.settings);
+    await tester.tapText('Language');
+    await tester.tapText('中文');
+    await tester.tapText('完成');
+    expect(find.text('设置'), findsOneWidget);
     await tester.stopApp();
   });
 

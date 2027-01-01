@@ -11,13 +11,16 @@ import 'package:nff_farmer_app/features/showcase/presentation/showcase_category.
 import '../support/test_app.dart';
 
 /// Pages that need an argument. All others open without one.
-const Map<AppRoute, Object> _arguments = <AppRoute, Object>{
+final Map<AppRoute, Object> _arguments = <AppRoute, Object>{
   AppRoute.farm: 'canal',
   AppRoute.farmMap: 'canal',
   AppRoute.borderWay: 'canal',
   AppRoute.drawBorder: 'canal',
   AppRoute.walkBorder: 'canal',
   AppRoute.recordDetails: (kind: WorkKind.harvest, farmId: 'road'),
+  AppRoute.weatherMonth: 'canal',
+  AppRoute.weatherDay: (farmId: 'canal', day: DateTime(2027, 1, 7)),
+  AppRoute.weatherPlace: 'canal',
   AppRoute.nameFarm: (crop: Crop.rice, land: LandKind.low),
 };
 
@@ -39,21 +42,26 @@ void main() {
       await tester.stopApp();
     });
 
-    testWidgets('${route.name} opens in Khmer, dark, large, on a small phone', (
-      WidgetTester tester,
-    ) async {
-      await startApp(
-        tester,
-        at: route,
-        arguments: _arguments[route],
-        size: const Size(320, 640),
-        settings: const AppSettings(
-          look: AppLook.dark,
-          letterSize: LetterSize.large,
-          language: AppLanguage.khmer,
-        ),
-      );
-      await tester.stopApp();
-    });
+    for (final (String name, AppLanguage language) in const <(String, AppLanguage)>[
+      ('Khmer', AppLanguage.khmer),
+      ('Chinese', AppLanguage.chinese),
+    ]) {
+      testWidgets('${route.name} opens in $name, dark, large, on a small phone', (
+        WidgetTester tester,
+      ) async {
+        await startApp(
+          tester,
+          at: route,
+          arguments: _arguments[route],
+          size: const Size(320, 640),
+          settings: AppSettings(
+            look: AppLook.dark,
+            letterSize: LetterSize.large,
+            language: language,
+          ),
+        );
+        await tester.stopApp();
+      });
+    }
   }
 }

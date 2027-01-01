@@ -1,8 +1,12 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/core/utilities/geometry.dart';
 import 'package:nff_farmer_app/features/farms/domain/farm.dart';
+import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
 import 'package:nff_farmer_app/features/farms/presentation/farm_words.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/farm_map.dart';
+import 'package:nff_farmer_app/features/farms/presentation/widgets/field_colors.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/home_on_map.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
@@ -16,15 +20,18 @@ class FarmMapPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final (MapPoint middle, double zoom) = farm.hasBorder
         ? MapView.fit(farm.border, area: const Size(105, 105), maxZoom: 18)
-        : homeOnMap(context);
+        : farm.place == null
+        ? homeOnMap(context)
+        : (farm.place!, 14);
     final double top = MediaQuery.paddingOf(context).top;
     return HeroPanel(
       height: 184 + top,
       corner: 72,
       child: Semantics(
-        label: context.tr('{farm} from above, with its border', <String, Object>{
-          'farm': farm.title(context),
-        }),
+        label: context.tr(
+          farm.hasBorder ? '{farm} from above, with its border' : '{farm} from above',
+          <String, Object>{'farm': farm.title(context)},
+        ),
         child: FarmMap(
           center: middle,
           zoom: zoom,
@@ -33,10 +40,15 @@ class FarmMapPreview extends StatelessWidget {
           overlay: (BuildContext context, MapView view) => <Widget>[
             if (farm.hasBorder) ...<Widget>[
               BorderShape(
-                BorderPainter(corners: farm.border.map(view.toScreen).toList(), closed: true),
+                BorderPainter(
+                  corners: farm.border.map(view.toScreen).toList(),
+                  closed: true,
+                  line: FieldColors.of(farm, context.read<FarmsCubit>().state.farms),
+                ),
               ),
-              CropPin(crop: farm.crop, at: view.toScreen(middle) + const Offset(0, 14), size: 46),
             ],
+            if (farm.place != null)
+              CropPin(crop: farm.crop, at: view.toScreen(middle) + const Offset(0, 14), size: 46),
             Positioned(
               left: 16,
               top: top + 12,

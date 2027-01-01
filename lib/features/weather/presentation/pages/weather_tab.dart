@@ -1,199 +1,287 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:nff_farmer_app/core/core.dart';
+import 'package:nff_farmer_app/core/dependency_injection/injector.dart';
+import 'package:nff_farmer_app/core/utilities/geometry.dart';
 import 'package:nff_farmer_app/features/account/presentation/cubit/account_cubit.dart';
+import 'package:nff_farmer_app/features/farms/domain/farm.dart';
+import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
+import 'package:nff_farmer_app/features/farms/presentation/farm_words.dart';
 import 'package:nff_farmer_app/features/places/domain/place.dart';
+import 'package:nff_farmer_app/features/places/presentation/place_words.dart';
 import 'package:nff_farmer_app/features/places/presentation/places_cubit.dart';
+import 'package:nff_farmer_app/features/settings/domain/app_settings.dart';
+import 'package:nff_farmer_app/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:nff_farmer_app/features/weather/domain/weather_advice.dart';
+import 'package:nff_farmer_app/features/weather/domain/weather_notice.dart';
 import 'package:nff_farmer_app/features/weather/domain/weather_report.dart';
 import 'package:nff_farmer_app/features/weather/presentation/cubit/weather_cubit.dart';
+import 'package:nff_farmer_app/features/weather/presentation/weather_words.dart';
+import 'package:nff_farmer_app/features/weather/presentation/widgets/choose_place.dart';
+import 'package:nff_farmer_app/features/weather/presentation/widgets/hint_card.dart';
+import 'package:nff_farmer_app/features/weather/presentation/widgets/old_forecast.dart';
+import 'package:nff_farmer_app/features/weather/presentation/widgets/weather_numbers.dart';
+import 'package:nff_farmer_app/features/weather/presentation/widgets/work_rows.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
-class WeatherTab extends StatelessWidget {
+/// The weather now, then what can I do today, and what is coming?
+class WeatherTab extends StatefulWidget {
   const WeatherTab({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocBuilder<WeatherCubit, WeatherState>(
-    builder: (BuildContext context, WeatherState state) {
-      final WeatherReport? report = state.report;
-      final Place? place = context.watch<PlacesCubit>().state?.find(
-        context.watch<AccountCubit>().state?.placeCode ?? '',
-      );
-      return AppPage(
-        title: context.tr('Weather'),
-        subtitle: report == null
-            ? null
-            : context.tr('{place}, updated {time}', <String, Object>{
-                'place': place?.name(LanguageScope.of(context)) ?? context.tr('Your village'),
-                'time': report.updated,
-              }),
-        showBack: false,
-        children: <Widget>[
-          if (report == null && state.status == LoadStatus.failed)
-            AppErrorState(onRetry: context.read<WeatherCubit>().load)
-          else if (report == null)
-            const AppSkeleton(height: 240, radius: 28)
-          else ...<Widget>[
-            _SprayCard(report: report),
-            const Gap(20),
-            _Numbers(report: report),
-            const Gap(20),
-            Text(context.tr('Next days'), style: context.text.titleLarge),
-            const Gap(6),
-            for (final DayForecast day in report.days) _DayRow(day: day),
-          ],
-        ],
-      );
-    },
-  );
+  State<WeatherTab> createState() => _WeatherTabState();
 }
 
-/// The one question farmers ask first: can I spray now?
-class _SprayCard extends StatelessWidget {
-  const _SprayCard({required this.report});
-
-  final WeatherReport report;
+class _WeatherTabState extends State<WeatherTab> {
+  String? _farmId;
 
   @override
   Widget build(BuildContext context) {
-    final AppPalette p = AppLook.light.palette;
-    final TextStyle light = context.text.bodyMedium!.copyWith(color: p.onPrimary);
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: p.primary,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(40),
-          topRight: Radius.circular(8),
-          bottomLeft: Radius.circular(8),
-          bottomRight: Radius.circular(40),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(context.tr('Good for spraying'), style: light.copyWith(color: p.selected)),
-                    Text(
-                      context.tr(report.sprayTitle),
-                      style: context.text.headlineMedium!.copyWith(color: p.onPrimary),
-                    ),
-                  ],
-                ),
+    final FarmsState farms = context.watch<FarmsCubit>().state;
+    final WeatherState weather = context.watch<WeatherCubit>().state;
+    final Farm? farm = farms.byId(_farmId) ?? farms.farms.firstOrNull;
+    final WeatherReport? report = weather.at(farm?.place);
+    return AppPage(
+      title: context.tr('Weather'),
+      subtitle: report == null ? null : _subtitle(context, farm, report),
+      showBack: false,
+      trailing: report == null
+          ? null
+          : Tooltip(
+              message: context.tr('See the month'),
+              child: PillButton(
+                quiet: true,
+                icon: AppIcons.calendar,
+                label: context.tr('30 days'),
+                onPressed: () => context.open(AppRoute.weatherMonth, arguments: farm?.id),
               ),
-              Icon(Icons.wb_sunny_outlined, size: 52, color: p.accent),
-            ],
-          ),
-          const Gap.xs(),
-          Text(context.tr(report.sprayNote), style: light),
-          const Gap(20),
-          Semantics(
-            label: context.tr('Good hours are 6 to 10 and 16 to 18'),
-            child: ExcludeSemantics(
-              child: _Hours(good: report.goodHours, style: light),
             ),
+      bodyGap: 20,
+      children: <Widget>[
+        if (report != null && !report.isOld(AppClock.cambodia()))
+          _Part(
+            title: context.tr('Now'),
+            child: NowNumbers(report: report),
           ),
-        ],
-      ),
+        if (farms.farms.length > 1)
+          _FarmChooser(
+            farms: farms.farms,
+            chosen: farm!,
+            onChosen: (Farm f) => setState(() => _farmId = f.id),
+          ),
+        if (report != null)
+          ..._weather(context, farm, report)
+        else if (farm?.place == null && weather.needsPlace)
+          ChoosePlace(key: ValueKey<String?>(farm?.id), farm: farm)
+        else if (weather.statusAt(farm?.place) == LoadStatus.failed)
+          AppErrorState(onRetry: context.read<WeatherCubit>().load)
+        else
+          const AppSkeleton(height: 240, radius: 28),
+      ],
     );
+  }
+
+  /// The farm, and the full name of the village when the farm lies there.
+  static String _subtitle(BuildContext context, Farm? farm, WeatherReport report) {
+    final String code = context.watch<AccountCubit>().state?.placeCode ?? '';
+    final PlaceBook? book = context.watch<PlacesCubit>().state;
+    final String? home = book?.fullName(context, code);
+    final MapPoint? place = farm?.place;
+    final bool nearHome = place == null || (book?.isInside(place, code) ?? false);
+    return <String>[
+      if (place != null) farm!.title(context),
+      if (nearHome) home ?? context.tr('Your place'),
+      context.updatedWords(report),
+    ].join('. ');
+  }
+
+  List<Widget> _weather(BuildContext context, Farm? farm, WeatherReport report) {
+    final DateTime now = AppClock.cambodia();
+    final bool old = report.isOld(now);
+    final List<WeatherHint> hints = WeatherAdvice.hints(report, now);
+    final List<DayForecast> days = <DayForecast>[
+      for (int i = old ? 0 : 1; i <= WeatherAdvice.sureDays; i++)
+        ?report.dayOf(WeatherReport.dayAfter(now, i)),
+    ];
+    return <Widget>[
+      if (old) OldForecast(farm: farm),
+      if (hints.isNotEmpty) ...<Widget>[HintCard(hints: hints), const CallCard()],
+      if (farm != null && farm.place == null) _NoPlaceYet(farm: farm),
+      _Part(
+        title: context.tr('Can I work today?'),
+        child: old
+            ? WorkRows(advice: WeatherAdvice.forDay(report, now, now))
+            : WorkRows(advice: context.adviceFor(report, now, farm)),
+      ),
+      if (!old) ...<Widget>[
+        _Part(
+          title: context.tr('Next 24 hours'),
+          text: context.tr('Chance of rain, and wind in km/h'),
+          child: HourStrip(report: report),
+        ),
+      ],
+      if (days.isNotEmpty)
+        _Part(
+          title: context.tr(old ? 'The saved days' : 'Next 7 days'),
+          text: old ? context.tr('These days may have changed') : null,
+          child: DayRows(days: days, farm: farm),
+        ),
+      if (!old) MoreNumbers(report: report),
+      if (hints.isEmpty) const CallCard(),
+      const _TellMe(),
+      const WeatherCredit(),
+    ];
   }
 }
 
-class _Hours extends StatelessWidget {
-  const _Hours({required this.good, required this.style});
+class _Part extends StatelessWidget {
+  const _Part({required this.title, required this.child, this.text});
 
-  final List<bool> good;
-  final TextStyle style;
+  final String title;
+  final String? text;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => Column(
-    spacing: 6,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: AppSpacing.xxs,
-        children: <Widget>[
-          for (final bool ok in good)
-            Expanded(
-              child: Container(
-                height: ok ? 40 : 16,
-                decoration: BoxDecoration(
-                  color: ok ? const Color(0xFF45A015) : AppLook.light.palette.accent,
-                  borderRadius: BorderRadius.circular(3),
+      Semantics(header: true, child: Text(title, style: context.text.titleLarge)),
+      if (text != null) Text(text!, style: context.text.bodyMedium),
+      const Gap.xs(),
+      child,
+    ],
+  );
+}
+
+/// Each farm has weather of its own.
+class _FarmChooser extends StatelessWidget {
+  const _FarmChooser({required this.farms, required this.chosen, required this.onChosen});
+
+  final List<Farm> farms;
+  final Farm chosen;
+  final ValueChanged<Farm> onChosen;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    clipBehavior: Clip.none,
+    child: Row(
+      spacing: AppSpacing.xs,
+      children: <Widget>[
+        for (final Farm f in farms)
+          Semantics(
+            button: true,
+            selected: f.id == chosen.id,
+            child: Material(
+              color: f.id == chosen.id ? context.scheme.primary : context.scheme.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: context.shape.small,
+                side: BorderSide(color: context.scheme.primary, width: 2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => onChosen(f),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: AppSpacing.touch, maxWidth: 240),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    spacing: 6,
+                    children: <Widget>[
+                      if (f.id == chosen.id)
+                        Icon(AppIcons.check, size: AppIcons.sm, color: context.scheme.onPrimary),
+                      Flexible(
+                        child: Text(
+                          f.title(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.titleMedium!.copyWith(
+                            color: f.id == chosen.id
+                                ? context.scheme.onPrimary
+                                : context.colors.heading,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-        ],
-      ),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          for (final String hour in const <String>['6:00', '10:00', '14:00', '18:00'])
-            Text(hour, style: style),
-        ],
-      ),
-    ],
-  );
-}
-
-class _Numbers extends StatelessWidget {
-  const _Numbers({required this.report});
-
-  final WeatherReport report;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: <Widget>[
-      for (final (String value, String label) in <(String, String)>[
-        ('${report.degrees}°', 'hottest'),
-        ('${report.rainChance}%', 'chance of rain'),
-        ('${report.windKmh} km/h', 'wind now'),
-      ])
-        Expanded(
-          child: Column(
-            children: <Widget>[
-              FittedBox(child: Text(value, style: context.text.headlineMedium)),
-              Text(context.tr(label), textAlign: TextAlign.center, style: context.text.bodyMedium),
-            ],
           ),
-        ),
-    ],
-  );
-}
-
-class _DayRow extends StatelessWidget {
-  const _DayRow({required this.day});
-
-  final DayForecast day;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 52),
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: context.colors.border)),
-    ),
-    child: Row(
-      children: <Widget>[
-        Expanded(flex: 3, child: Text(context.tr(day.day), style: context.text.titleMedium)),
-        Icon(
-          day.sky == Sky.sun ? AppIcons.sun : Icons.water_drop_outlined,
-          color: context.tone(day.sky == Sky.sun ? AppTone.warning : AppTone.info).solid,
-        ),
-        const Gap.sm(),
-        Expanded(
-          flex: 4,
-          child: Text(
-            context.tr(day.words),
-            style: context.text.bodyMedium!.copyWith(color: context.scheme.onSurface),
-          ),
-        ),
-        Text('${day.degrees}°', style: context.text.titleMedium),
       ],
     ),
   );
+}
+
+/// Shown above the weather of the village, until the farm has a place.
+class _NoPlaceYet extends StatelessWidget {
+  const _NoPlaceYet({required this.farm});
+
+  final Farm farm;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: <Widget>[
+      NoteBox(
+        quiet: true,
+        title: context.tr('Where is this farm?'),
+        text: context.tr('This is the weather near you. Tell us where the farm is.'),
+      ),
+      AppButton.outlined(
+        label: context.tr('Set the place'),
+        icon: AppIcons.place,
+        expand: true,
+        onPressed: () => context.open(AppRoute.weatherPlace, arguments: farm.id),
+      ),
+    ],
+  );
+}
+
+/// Leads to the reminders while the phone may not show any.
+class _TellMe extends StatefulWidget {
+  const _TellMe();
+
+  @override
+  State<_TellMe> createState() => _TellMeState();
+}
+
+class _TellMeState extends State<_TellMe> {
+  bool _allowed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _look();
+  }
+
+  Future<void> _look() async {
+    bool allowed = true;
+    try {
+      allowed = await locator<NoticeSender>().isAllowed();
+    } on Object {
+      // A phone without notifications needs no button for them.
+    }
+    if (mounted) {
+      setState(() => _allowed = allowed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool wanted = context.watch<SettingsCubit>().state.reminders.contains(
+      ReminderKind.weather,
+    );
+    return _allowed && wanted
+        ? const SizedBox()
+        : AppButton.outlined(
+            label: context.tr('Tell me before bad weather'),
+            icon: AppIcons.notifications,
+            expand: true,
+            onPressed: () async {
+              await context.open(AppRoute.reminders);
+              await _look();
+            },
+          );
+  }
 }

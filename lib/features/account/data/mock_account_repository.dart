@@ -16,6 +16,7 @@ class MockAccountRepository implements AccountRepository {
   final Duration latency;
   final Map<String, Account> _known = <String, Account>{_key(sample): sample};
   Account? _current;
+  bool _guest = false;
 
   static String _digits(String phone) => phone.replaceAll(RegExp('[^0-9]'), '');
 
@@ -46,5 +47,14 @@ class MockAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<void> signOut() async => _current = null;
+  Future<void> signOut() async {
+    _current = null;
+    _guest = false;
+  }
+
+  @override
+  Future<bool> isGuest() async => _guest;
+
+  @override
+  Future<void> startAsGuest() async => _guest = true;
 }

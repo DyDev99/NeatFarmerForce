@@ -2,10 +2,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/features/account/domain/account.dart';
+import 'package:nff_farmer_app/features/account/domain/sign_in_ways.dart';
 import 'package:nff_farmer_app/features/account/presentation/cubit/account_cubit.dart';
 import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
-import 'package:nff_farmer_app/features/places/domain/place.dart';
+import 'package:nff_farmer_app/features/photos/presentation/widgets/my_avatar.dart';
+import 'package:nff_farmer_app/features/places/presentation/place_words.dart';
 import 'package:nff_farmer_app/features/places/presentation/places_cubit.dart';
+import 'package:nff_farmer_app/features/sync/presentation/cubit/sync_cubit.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -13,11 +16,20 @@ class ProfilePage extends StatelessWidget {
 
   Future<void> _signOut(BuildContext context) async {
     final AccountCubit cubit = context.read<AccountCubit>();
+    final int waiting = context.read<SyncCubit>().state.waiting;
     final bool yes = await ConfirmDialog.show(
       context,
       icon: AppIcons.signOut,
       title: context.tr('Sign out?'),
-      message: context.tr('Your farms stay safe. Sign in with the same number to see them again.'),
+      message: !phoneSignIn && (cubit.state?.email.isEmpty ?? false)
+          ? context.tr(
+              'Signing in with a phone number is closed for now. If you sign out, you cannot open these farms until it is back.',
+            )
+          : waiting > 0
+          ? context.tr(
+              'Not everything is saved online yet. It stays on this phone. Do not remove the app, and sign in here again to send it.',
+            )
+          : context.tr('Your farms stay safe. Sign in with the same account to see them again.'),
       confirmLabel: context.tr('Sign out'),
       cancelLabel: context.tr('Stay'),
     );
@@ -96,13 +108,10 @@ class _Header extends StatelessWidget {
     final AppPalette p = AppLook.light.palette;
     final int farms = context.watch<FarmsCubit>().state.farms.length;
     final Account? a = account;
-    final Place? province = context.watch<PlacesCubit>().state?.find(
-      PlaceLevel.province.codeIn(a?.placeCode ?? '') ?? '',
-    );
     final String place = <String>[
-      if (province != null) province.name(LanguageScope.of(context)),
+      ?context.watch<PlacesCubit>().state?.fullName(context, a?.placeCode ?? ''),
       context.tr('{n} farms', <String, Object>{'n': farms}),
-    ].join(', ');
+    ].join('\n');
     final TextStyle light = context.text.bodyMedium!.copyWith(color: p.onPrimary);
     return Container(
       padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 20, 20, 24),
@@ -138,7 +147,7 @@ class _Header extends StatelessWidget {
             child: Row(
               spacing: 16,
               children: <Widget>[
-                AppAvatar(name: a?.name ?? '?', size: 84),
+                a == null ? const AppAvatar(name: '?', size: 84) : MyAvatar(name: a.name, size: 84),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

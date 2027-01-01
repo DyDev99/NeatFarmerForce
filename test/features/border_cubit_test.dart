@@ -56,6 +56,24 @@ void main() {
         expect(c.state.corners, <MapPoint>[_corners[0], at(110, 5), _corners[2]]),
   );
 
+  test('a new corner goes between two others, and undo takes each step back', () {
+    final BorderCubit c = BorderCubit(_corners)..insertAfter(0, at(50, -10));
+    expect(c.state.corners, <MapPoint>[_corners[0], at(50, -10), _corners[1], _corners[2]]);
+    expect(c.state.closed, isTrue);
+    c
+      ..startMove()
+      ..moveCorner(1, at(50, -20))
+      ..moveCorner(1, at(50, -30))
+      ..undo();
+    expect(c.state.corners[1], at(50, -10));
+    c.undo();
+    expect(c.state, BorderState(corners: _corners, closed: true));
+    c
+      ..startAgain()
+      ..undo();
+    expect(c.state.corners, _corners);
+  });
+
   test('a border with crossing lines cannot be saved', () {
     final List<MapPoint> crossed = <MapPoint>[at(0, 0), at(100, 100), at(100, 0), at(0, 100)];
     expect(BorderState(corners: crossed, closed: true).canSave, isFalse);

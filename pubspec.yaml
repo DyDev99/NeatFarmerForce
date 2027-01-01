@@ -36,6 +36,21 @@ dependencies:
   flutter_svg: ^2.2.0
   google_maps_flutter: ^2.20.1
   geolocator: ^14.2.0
+  http: ^1.7.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  uuid: ^4.7.0
+  connectivity_plus: ^7.3.1
+  workmanager: ^0.10.11
+  image_picker: ^1.2.4
+  path_provider: ^2.1.7
+  flutter_secure_storage: ^11.2.0
+  image: ^4.15.1
+  path: ^1.9.1
+  sqlite3: ^3.9.5
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -53,6 +68,7 @@ flutter:
     # Provinces, districts, communes and villages
     - assets/geo/kh_geo_seed_v2.json
     - assets/geo/kh_geo_bounds_v1.json
+    - assets/geo/kh_geo_boundaries_v1.json
   fonts:
     # Latin and Khmer in one family. License: assets/fonts/OFL.txt
     - family: KantumruyPro

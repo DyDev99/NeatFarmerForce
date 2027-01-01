@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/features/account/domain/account.dart';
 import 'package:nff_farmer_app/features/account/presentation/cubit/account_cubit.dart';
+import 'package:nff_farmer_app/features/photos/presentation/widgets/my_avatar.dart';
 import 'package:nff_farmer_app/features/places/presentation/place_fields.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
@@ -60,33 +61,39 @@ class _PhotoButton extends StatelessWidget {
   const _PhotoButton();
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: InkWell(
-      borderRadius: context.shape.card,
-      onTap: () => AppToast.show(context, context.tr('The camera comes in the next step')),
-      child: Column(
-        spacing: 10,
-        children: <Widget>[
-          Container(
-            width: 132,
-            height: 132,
-            decoration: BoxDecoration(
-              color: context.scheme.primaryContainer,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(48),
-                bottomRight: Radius.circular(48),
-                topRight: Radius.circular(8),
-                bottomLeft: Radius.circular(8),
+  Widget build(BuildContext context) {
+    final ImageProvider? photo = watchMyPhoto(context, width: 132);
+    return Center(
+      child: InkWell(
+        borderRadius: context.shape.card,
+        onTap: () => changeMyPhoto(context),
+        child: Column(
+          spacing: 10,
+          children: <Widget>[
+            Container(
+              width: 132,
+              height: 132,
+              decoration: BoxDecoration(
+                color: context.scheme.primaryContainer,
+                image: photo == null ? null : DecorationImage(image: photo, fit: BoxFit.cover),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(48),
+                  bottomRight: Radius.circular(48),
+                  topRight: Radius.circular(8),
+                  bottomLeft: Radius.circular(8),
+                ),
               ),
+              child: photo == null
+                  ? Icon(AppIcons.camera, size: 52, color: context.scheme.onPrimaryContainer)
+                  : null,
             ),
-            child: Icon(AppIcons.camera, size: 52, color: context.scheme.onPrimaryContainer),
-          ),
-          Text(
-            context.tr('Add your photo'),
-            style: context.text.titleMedium!.copyWith(color: context.colors.heading),
-          ),
-        ],
+            Text(
+              context.tr(photo == null ? 'Add your photo' : 'Change photo'),
+              style: context.text.titleMedium!.copyWith(color: context.colors.heading),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

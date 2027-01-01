@@ -1,4 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:nff_farmer_app/core/core.dart';
+import 'package:nff_farmer_app/features/sync/presentation/cubit/sync_cubit.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
 class SavedPage extends StatelessWidget {
@@ -36,10 +39,15 @@ class SavedPage extends StatelessWidget {
         style: context.text.bodyLarge!.copyWith(fontSize: 20),
       ),
       const Gap(20),
-      NoteBox(
-        title: context.tr('No signal here, and that is fine'),
-        text: context.tr('It is kept on your phone and sent later by itself.'),
-      ),
+      if (!context.watch<SyncCubit>().state.online)
+        NoteBox(
+          title: context.tr('No signal here, and that is fine'),
+          text: context.tr(
+            context.watch<SyncCubit>().state.hasAccount
+                ? 'It is kept on your phone and sent later by itself.'
+                : 'It is kept on your phone.',
+          ),
+        ),
     ],
   );
 }

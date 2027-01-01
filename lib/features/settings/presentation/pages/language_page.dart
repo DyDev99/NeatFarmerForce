@@ -32,8 +32,6 @@ class LanguagePage extends StatelessWidget {
           ),
           const Gap(10),
         ],
-        if (settings.language == AppLanguage.chinese)
-          const NoteBox(quiet: true, text: 'Chinese texts are not ready yet. You see English.'),
         const Gap.md(),
         Text(context.tr('Read aloud and listen in'), style: context.text.titleLarge),
         const Gap(10),

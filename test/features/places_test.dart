@@ -1,11 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:nff_farmer_app/app/app_shell.dart';
 import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/core/dependency_injection/injector.dart';
 import 'package:nff_farmer_app/core/localization/strings_km.dart';
 import 'package:nff_farmer_app/core/utilities/geometry.dart';
 import 'package:nff_farmer_app/features/account/domain/account.dart';
+import 'package:nff_farmer_app/features/farms/domain/crop.dart';
+import 'package:nff_farmer_app/features/farms/domain/farm.dart';
+import 'package:nff_farmer_app/features/farms/domain/land_kind.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/farm_map.dart';
 import 'package:nff_farmer_app/features/places/data/asset_places_repository.dart';
 import 'package:nff_farmer_app/features/places/domain/place.dart';
@@ -122,6 +126,46 @@ void main() {
     );
     expect(find.text('តាកែវ'), findsOneWidget);
     await tester.stopApp();
+  });
+
+  testWidgets('the weather shows the full name of the village', (WidgetTester tester) async {
+    for (final (AppLanguage language, String code, String name) in <(AppLanguage, String, String)>[
+      (
+        AppLanguage.english,
+        '01020101',
+        'Ou Thum Village, Banteay Neang Commune, Mongkol Borei District, Banteay Meanchey Province',
+      ),
+      (AppLanguage.english, '1201', 'Chamkar Mon Khan, Phnom Penh'),
+      (AppLanguage.chinese, '01020101', '班迭棉吉省 Mongkol Borei县 Banteay Neang乡 Ou Thum村'),
+      (AppLanguage.chinese, '1201', '金边 Chamkar Mon区'),
+      (AppLanguage.khmer, '01020101', 'ភូមិអូរធំ ឃុំបន្ទាយនាង ស្រុកមង្គលបូរី ខេត្តបន្ទាយមានជ័យ'),
+    ]) {
+      await startApp(
+        tester,
+        arguments: AppTab.weather,
+        size: const Size(320, 640),
+        settings: AppSettings(language: language, letterSize: LetterSize.large),
+        account: Account(name: 'Dara', placeCode: code),
+      );
+      // The sample farms lie somewhere else.
+      expect(find.textContaining(name), findsNothing);
+      final MapPoint home = centerOf(book.areaOf(code)!);
+      for (final Farm? farm in <Farm?>[
+        null,
+        Farm(
+          id: 'new',
+          name: 'New field',
+          crop: Crop.corn,
+          land: LandKind.red,
+          hectares: 1,
+          position: home,
+        ),
+      ]) {
+        await tester.keepOnly(farm);
+        expect(find.textContaining(name), findsOneWidget);
+      }
+      await tester.stopApp();
+    }
   });
 
   testWidgets('the map goes to the commune that is chosen', (WidgetTester tester) async {

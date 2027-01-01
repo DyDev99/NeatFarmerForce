@@ -16,7 +16,7 @@ class SettingsModule implements FeatureModule {
       ..registerLazySingleton<SettingsRepository>(
         () => switch (mode) {
           DataMode.mock => MockSettingsRepository(),
-          DataMode.local => LocalSettingsRepository(locator<AppDatabase>().settingsDao),
+          DataMode.local => LocalSettingsRepository(locator<AppDatabase>()),
         },
       )
       ..registerFactory<SettingsCubit>(() => SettingsCubit(locator()));

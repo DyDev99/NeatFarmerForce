@@ -2,7 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/features/farms/domain/farm.dart';
+import 'package:nff_farmer_app/features/farms/domain/farm_care.dart';
 import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
+import 'package:nff_farmer_app/features/farms/presentation/farm_care_words.dart';
 import 'package:nff_farmer_app/features/farms/presentation/farm_words.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
@@ -51,7 +53,9 @@ class FarmCard extends StatelessWidget {
   final Farm farm;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => _card(context, context.careOf(farm));
+
+  Widget _card(BuildContext context, FarmCare care) => Material(
     color: context.colors.surfaceMuted,
     borderRadius: context.shape.card,
     clipBehavior: Clip.antiAlias,
@@ -77,12 +81,12 @@ class FarmCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(farm.title(context), style: context.text.titleLarge),
-                  Text(farm.line(context), style: context.text.bodyMedium),
+                  Text(care.farm.line(context), style: context.text.bodyMedium),
                   Text(context.tr(farm.land.label), style: context.text.bodyMedium),
                   const Gap.xxs(),
                   Text(
-                    farm.statusText(context),
-                    style: context.text.titleSmall!.copyWith(color: context.tone(farm.tone).solid),
+                    context.tr(care.status),
+                    style: context.text.titleSmall!.copyWith(color: context.tone(care.tone).solid),
                   ),
                 ],
               ),

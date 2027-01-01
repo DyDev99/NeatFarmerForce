@@ -38,6 +38,30 @@ class MapPoint extends Equatable {
   List<Object?> get props => <Object?>[latitude, longitude];
 }
 
+/// Where [p] lies on a flat world that is 1 wide and 1 high, as web maps do it.
+(double x, double y) worldOf(MapPoint p) {
+  final double s = math.sin(p.latitude * math.pi / 180);
+  return (p.longitude / 360 + .5, .5 - math.log((1 + s) / (1 - s)) / (4 * math.pi));
+}
+
+/// Does [point] lie inside a closed border?
+bool isInside(MapPoint point, List<MapPoint> border) {
+  bool inside = false;
+  for (int i = 0; i < border.length; i++) {
+    final MapPoint a = border[i];
+    final MapPoint b = border[(i + 1) % border.length];
+    if (a.latitude > point.latitude != b.latitude > point.latitude &&
+        point.longitude <
+            a.longitude +
+                (point.latitude - a.latitude) /
+                    (b.latitude - a.latitude) *
+                    (b.longitude - a.longitude)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 /// Area inside a border, by the shoelace formula. Zero below three corners.
 double polygonHectares(List<MapPoint> border) {
   if (border.length < 3) {

@@ -6,6 +6,8 @@ import 'package:nff_farmer_app/features/farms/domain/farm.dart';
 import 'package:nff_farmer_app/features/farms/presentation/cubit/farms_cubit.dart';
 import 'package:nff_farmer_app/features/farms/presentation/farm_words.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/farm_map.dart';
+import 'package:nff_farmer_app/features/farms/presentation/widgets/field_colors.dart';
+import 'package:nff_farmer_app/features/farms/presentation/widgets/map_info.dart';
 import 'package:nff_farmer_app/features/farms/presentation/widgets/map_sheet.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
@@ -74,7 +76,15 @@ class _BorderMap extends StatelessWidget {
       overlay: (BuildContext context, MapView view) {
         final List<Offset> corners = farm.border.map(view.toScreen).toList();
         return <Widget>[
-          BorderShape(BorderPainter(corners: corners, closed: true, dotRadius: 9)),
+          BorderShape(
+            BorderPainter(
+              corners: corners,
+              closed: true,
+              line: FieldColors.of(farm, context.read<FarmsCubit>().state.farms),
+              fillOpacity: .24,
+              dotRadius: 9,
+            ),
+          ),
           CropPin(crop: farm.crop, at: view.toScreen(middle) + const Offset(0, 24), size: 58),
           for (final (int i, double length) in sides.indexed)
             _SideLabel(
@@ -84,10 +94,16 @@ class _BorderMap extends StatelessWidget {
           Positioned(
             left: 16,
             top: top + 16,
-            child: RoundIconButton(
-              icon: AppIcons.back,
-              label: context.tr('Back'),
-              onPressed: context.back,
+            child: Row(
+              spacing: AppSpacing.xs,
+              children: <Widget>[
+                RoundIconButton(
+                  icon: AppIcons.back,
+                  label: context.tr('Back'),
+                  onPressed: context.back,
+                ),
+                const MapInfoButton(),
+              ],
             ),
           ),
           MapButtons(top: top + 16),
@@ -153,6 +169,11 @@ class _Facts extends StatelessWidget {
             _Fact(value: '${around.round()} m', label: context.tr('all the way round')),
             _Fact(value: '${farm.border.length}', label: context.tr('corners')),
           ],
+        ),
+        const Gap.xs(),
+        Text(
+          context.tr('For your farm work. Not an official map.'),
+          style: context.text.bodyMedium,
         ),
       ],
     );

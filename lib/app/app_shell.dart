@@ -2,6 +2,7 @@ import 'package:nff_farmer_app/core/core.dart';
 import 'package:nff_farmer_app/features/farms/presentation/pages/farms_tab.dart';
 import 'package:nff_farmer_app/features/home/presentation/pages/today_tab.dart';
 import 'package:nff_farmer_app/features/money/presentation/pages/money_tab.dart';
+import 'package:nff_farmer_app/features/sync/presentation/widgets/sync_line.dart';
 import 'package:nff_farmer_app/features/weather/presentation/pages/weather_tab.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
@@ -68,11 +69,18 @@ class _AppShellState extends State<AppShell> {
           selectedIcon: AppIcons.moneyOn,
         ),
       ],
-      child: IndexedStack(
-        index: _tab.index,
+      child: Column(
         children: <Widget>[
-          for (final AppTab tab in AppTab.values)
-            if (_visited.contains(tab)) _page(tab) else const SizedBox(),
+          Expanded(
+            child: IndexedStack(
+              index: _tab.index,
+              children: <Widget>[
+                for (final AppTab tab in AppTab.values)
+                  if (_visited.contains(tab)) _page(tab) else const SizedBox(),
+              ],
+            ),
+          ),
+          const SyncLine(),
         ],
       ),
     ),

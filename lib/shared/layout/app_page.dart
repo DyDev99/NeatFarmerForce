@@ -105,6 +105,8 @@ class PageTitle extends StatelessWidget {
       AppSpacing.sm,
     ),
     child: Row(
+      // What stands on the right belongs to the title, not to a long subtitle.
+      crossAxisAlignment: trailing == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: <Widget>[
         if (onBack != null) ...<Widget>[
           AppIconButton(icon: AppIcons.back, label: context.tr('Back'), onPressed: onBack),

@@ -19,18 +19,42 @@ class BorderState extends Equatable {
   List<Object?> get props => <Object?>[corners, closed];
 }
 
-/// Drawing a border: tap corners, move them, step back, close the line.
+/// Drawing a border: tap corners, move them, add one between, step back, close
+/// the line.
 class BorderCubit extends Cubit<BorderState> {
   BorderCubit([List<MapPoint> corners = const <MapPoint>[]])
     : super(BorderState(corners: corners, closed: corners.length > 2));
 
   static const int maxCorners = 40;
 
+  /// What undo goes back to, the newest last.
+  final List<BorderState> _before = <BorderState>[];
+
+  void _change(BorderState next) {
+    _before.add(state);
+    emit(next);
+  }
+
   void addCorner(MapPoint point) {
     if (!state.closed && state.corners.length < maxCorners) {
-      emit(BorderState(corners: <MapPoint>[...state.corners, point]));
+      _change(BorderState(corners: <MapPoint>[...state.corners, point]));
     }
   }
+
+  /// Puts a new corner between corner [index] and the next one.
+  void insertAfter(int index, MapPoint point) {
+    if (state.corners.length < maxCorners) {
+      _change(
+        BorderState(
+          closed: state.closed,
+          corners: <MapPoint>[...state.corners]..insert(index + 1, point),
+        ),
+      );
+    }
+  }
+
+  /// Called once when a finger takes a corner, so that undo puts it back.
+  void startMove() => _before.add(state);
 
   void moveCorner(int index, MapPoint to) => emit(
     BorderState(
@@ -41,20 +65,23 @@ class BorderCubit extends Cubit<BorderState> {
     ),
   );
 
-  /// Opens a closed border first, then takes corners away.
+  /// Takes back the last step. A border that was there before opens first,
+  /// then loses its corners.
   void undo() {
-    if (state.closed) {
+    if (_before.isNotEmpty) {
+      emit(_before.removeLast());
+    } else if (state.closed) {
       emit(BorderState(corners: state.corners));
     } else if (state.corners.isNotEmpty) {
       emit(BorderState(corners: state.corners.sublist(0, state.corners.length - 1)));
     }
   }
 
-  void startAgain() => emit(const BorderState());
+  void startAgain() => _change(const BorderState());
 
   void join() {
     if (state.canClose) {
-      emit(BorderState(corners: state.corners, closed: true));
+      _change(BorderState(corners: state.corners, closed: true));
     }
   }
 }

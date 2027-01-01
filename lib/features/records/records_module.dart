@@ -23,7 +23,8 @@ class RecordsModule implements FeatureModule {
       )
       ..registerFactory<DiaryCubit>(() => DiaryCubit(locator()))
       ..registerFactoryParam<RecordFormCubit, WorkKind, String?>(
-        (WorkKind kind, String? farmId) => RecordFormCubit(locator(), kind: kind, farmId: farmId),
+        (WorkKind kind, String? farmId) =>
+            RecordFormCubit(locator(), locator(), locator(), kind: kind, farmId: farmId),
       );
   }
 }

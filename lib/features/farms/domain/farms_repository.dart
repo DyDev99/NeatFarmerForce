@@ -6,4 +6,7 @@ abstract interface class FarmsRepository {
 
   /// Adds the farm, or replaces the one with the same id.
   Future<void> save(Farm farm);
+
+  /// The farm and its diary go away, here and on the other phones.
+  Future<void> remove(String id);
 }

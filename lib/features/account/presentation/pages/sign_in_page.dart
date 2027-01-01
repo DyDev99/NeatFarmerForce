@@ -1,9 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:nff_farmer_app/core/core.dart';
+import 'package:nff_farmer_app/features/account/domain/sign_in_ways.dart';
 import 'package:nff_farmer_app/features/account/presentation/bloc/sign_in_bloc.dart';
 import 'package:nff_farmer_app/features/account/presentation/widgets/google_button.dart';
 import 'package:nff_farmer_app/features/account/presentation/widgets/link_line.dart';
+import 'package:nff_farmer_app/features/account/presentation/widgets/offline_note.dart';
 import 'package:nff_farmer_app/features/account/presentation/widgets/phone_field.dart';
 import 'package:nff_farmer_app/shared/shared.dart';
 
@@ -55,7 +57,9 @@ class _SignInPageState extends State<SignInPage> {
       key: _form,
       child: AppPage(
         title: context.tr('Welcome back'),
-        subtitle: context.tr('Use your phone number or Google'),
+        subtitle: context.tr(
+          phoneSignIn ? 'Use your phone number or Google' : 'Use your Google account',
+        ),
         bodyGap: AppSpacing.lg,
         footer: _unknown
             ? <Widget>[
@@ -73,13 +77,14 @@ class _SignInPageState extends State<SignInPage> {
                 ),
               ]
             : <Widget>[
-                AppButton(
-                  label: context.tr('Send me a code'),
-                  size: AppButtonSize.large,
-                  expand: true,
-                  loading: state.busy && !state.withGoogle,
-                  onPressed: _send,
-                ),
+                if (phoneSignIn)
+                  AppButton(
+                    label: context.tr('Send me a code'),
+                    size: AppButtonSize.large,
+                    expand: true,
+                    loading: state.busy && !state.withGoogle,
+                    onPressed: _send,
+                  ),
                 const GoogleButton(),
                 LinkLine(
                   question: context.tr('New here?'),
@@ -88,7 +93,8 @@ class _SignInPageState extends State<SignInPage> {
                 ),
               ],
         children: <Widget>[
-          PhoneField(controller: _phone, onSubmitted: (_) => _send()),
+          if (state.offline) const OfflineNote(),
+          if (phoneSignIn) PhoneField(controller: _phone, onSubmitted: (_) => _send()),
           if (_unknown)
             Semantics(
               liveRegion: true,
@@ -103,7 +109,11 @@ class _SignInPageState extends State<SignInPage> {
             NoteBox(
               quiet: true,
               title: context.tr('New phone?'),
-              text: context.tr('Use your old number. Your farms and records come back.'),
+              text: context.tr(
+                phoneSignIn
+                    ? 'Use your old number. Your farms and records come back.'
+                    : 'Use the same Google account. Your farms and records come back.',
+              ),
             ),
           if (!_unknown)
             Text(

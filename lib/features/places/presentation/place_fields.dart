@@ -8,10 +8,18 @@ import 'package:nff_farmer_app/shared/shared.dart';
 /// Province, district, commune, village. Each list opens after the one above
 /// it is chosen. [code] is the smallest place chosen so far, or empty.
 class PlaceFields extends StatelessWidget {
-  const PlaceFields({required this.code, required this.onChanged, super.key});
+  const PlaceFields({
+    required this.code,
+    required this.onChanged,
+    super.key,
+    this.deepest = PlaceLevel.village,
+  });
 
   final String code;
   final ValueChanged<String> onChanged;
+
+  /// The last list to show.
+  final PlaceLevel deepest;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +29,7 @@ class PlaceFields extends StatelessWidget {
       spacing: AppSpacing.lg,
       children: <Widget>[
         for (final PlaceLevel level in PlaceLevel.values)
-          if (code.length >= level.codeLength - 2)
+          if (level.index <= deepest.index && code.length >= level.codeLength - 2)
             _field(context, level, book?.inside(code.substring(0, level.codeLength - 2))),
       ],
     );
@@ -47,13 +55,17 @@ class PlaceFields extends StatelessWidget {
 
   /// The other language is shown too, so both can be searched.
   static List<AppOption<String>> optionsOf(BuildContext context, List<Place> places) {
-    final bool khmer = LanguageScope.of(context) == AppLanguage.khmer;
+    final AppLanguage language = LanguageScope.of(context);
     return <AppOption<String>>[
       for (final Place p in places)
         AppOption<String>(
           value: p.code,
-          label: khmer ? p.khmer : p.english,
-          description: khmer ? p.english : p.khmer,
+          label: p.name(language),
+          description: switch (language) {
+            AppLanguage.khmer => p.english,
+            AppLanguage.chinese when p.name(language) != p.english => '${p.english} · ${p.khmer}',
+            _ => p.khmer,
+          },
         ),
     ];
   }
